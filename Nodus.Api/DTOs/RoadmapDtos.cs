@@ -15,6 +15,8 @@ public record RoadmapSummaryDto(
     string Title,
     RoadmapStatus Status,
     KnowledgeLevel KnowledgeLevel,
+    int HoursPerWeek,
+    // Kept only until KNU-89 so that clients that still require it keep working; use HoursPerWeek.
     string TimeCommitment,
     int TotalNodesCount,
     int CompletedNodesCount,

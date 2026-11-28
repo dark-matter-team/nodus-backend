@@ -15,8 +15,7 @@ public class Roadmap
     /// <summary>Short AI-written overview of the path (shown as the tree's description).</summary>
     public string? Description { get; set; }
     public KnowledgeLevel KnowledgeLevel { get; set; } = KnowledgeLevel.Beginner;
-    
-    public string TimeCommitment { get; set; } = string.Empty;
+    public int HoursPerWeek { get; set; }
     public RoadmapStatus Status { get; set; } = RoadmapStatus.Active;
     public bool IsPublic { get; set; }
     public string? PublicDescription { get; set; }

@@ -193,7 +193,7 @@ public class CatalogService(AppDbContext dbContext)
             GoalPrompt = original.GoalPrompt,
             Description = original.Description,
             KnowledgeLevel = original.KnowledgeLevel,
-            TimeCommitment = original.TimeCommitment,
+            HoursPerWeek = original.HoursPerWeek,
             Status = RoadmapStatus.Active,
             IsPublic = false,
             PublicDescription = null,

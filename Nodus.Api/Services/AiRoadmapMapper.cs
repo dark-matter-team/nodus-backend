@@ -36,17 +36,20 @@ public static partial class AiRoadmapMapper
         FreeResourcesOnly = true,
     };
 
-    /// <summary>"5 hrs/week" -> 5. Anything without a number falls back to a sensible default.</summary>
+    /// <summary>
+    /// "5 hrs/week" -> 5, capped at <see cref="FieldLimits.MaxHoursPerWeek"/>.
+    /// Anything without a number falls back to a sensible default.
+    /// </summary>
     public static int ParseHoursPerWeek(string? timeCommitment)
     {
         var match = FirstNumber().Match(timeCommitment ?? string.Empty);
-        return match.Success && int.TryParse(match.Value, out var hours) && hours > 0
-            ? Math.Min(hours, 80)
+        return match.Success && int.TryParse(match.Value, out var hours) && hours >= FieldLimits.MinHoursPerWeek
+            ? Math.Min(hours, FieldLimits.MaxHoursPerWeek)
             : DefaultHoursPerWeek;
     }
 
     public static Roadmap ToEntity(
-        AgentModels.LearningRoadmap source, Guid userId, GenerateRoadmapRequest request, string goal, string timeCommitment)
+        AgentModels.LearningRoadmap source, Guid userId, GenerateRoadmapRequest request, string goal, int hoursPerWeek)
     {
         var parentOf = CollapseToTree(source.Nodes);
         var ids = source.Nodes.ToDictionary(n => n.Id, _ => Guid.NewGuid());
@@ -105,7 +108,7 @@ public static partial class AiRoadmapMapper
             GoalPrompt = goal,
             Description = string.IsNullOrWhiteSpace(source.Summary) ? null : source.Summary.Trim(),
             KnowledgeLevel = request.KnowledgeLevel,
-            TimeCommitment = timeCommitment,
+            HoursPerWeek = hoursPerWeek,
             Status = orderedNodes.All(n => n.Status == NodeStatus.Completed) ? RoadmapStatus.Completed : RoadmapStatus.Active,
             Tags = NormalizeTags(source.Tags),
             Nodes = orderedNodes,
