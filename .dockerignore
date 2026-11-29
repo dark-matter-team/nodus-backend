@@ -1,0 +1,17 @@
+# Local secrets must never get into an image: on Azure they come from environment variables.
+**/appsettings.Development.json
+**/.env
+
+# Build output and tooling
+**/bin/
+**/obj/
+.git/
+.vs/
+.idea/
+**/*.user
+
+# Not needed to run the API
+Nodus.Api.Tests/
+Nodus.Agent.Tests/
+docker-compose.yml
+README.md
