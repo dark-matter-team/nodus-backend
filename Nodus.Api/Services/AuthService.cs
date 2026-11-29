@@ -105,6 +105,10 @@ public class AuthService(
         {
             throw new UnauthorizedException("Invalid Google token");
         }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new ServiceUnavailableException("Google authentication is unavailable", ex);
+        }
 
         if (!payload.EmailVerified || string.IsNullOrEmpty(payload.Email))
             throw new UnauthorizedException("Google account email is missing or not verified");
