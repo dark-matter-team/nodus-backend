@@ -5,11 +5,14 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using MimeKit.Text;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Infrastructure.Email;
 
-public class MailKitEmailService(IOptions<SmtpSettings> smtpOptions) : IEmailService
+public class MailKitEmailService(
+    IOptions<SmtpSettings> smtpOptions,
+    Func<ISmtpClient> smtpClientFactory) : ISmtpEmailSender
 {
     private readonly SmtpSettings _settings = smtpOptions.Value;
+    private readonly Func<ISmtpClient> _smtpClientFactory = smtpClientFactory;
 
     public async Task SendEmailAsync(
         string toEmail,
@@ -31,10 +34,7 @@ public class MailKitEmailService(IOptions<SmtpSettings> smtpOptions) : IEmailSer
             Text = body
         };
 
-        using var client = new SmtpClient
-        {
-            Timeout = 15_000
-        };
+        using var client = _smtpClientFactory();
 
         await client.ConnectAsync(
             _settings.Host,

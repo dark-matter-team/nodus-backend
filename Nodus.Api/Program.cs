@@ -8,6 +8,7 @@ using Nodus.Agent;
 using Nodus.Api.Data;
 using Nodus.Api.Middleware;
 using Nodus.Api.Services;
+using Nodus.Infrastructure.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,7 +52,6 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSett
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
 
 builder.Services.Configure<GoogleSettings>(builder.Configuration.GetSection(GoogleSettings.SectionName));
-builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection(SmtpSettings.SectionName));
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -72,7 +72,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddRoadmapAgent(builder.Configuration);
 builder.Services.AddGenerateRateLimiter(builder.Configuration);
 
-builder.Services.AddScoped<IEmailService, MailKitEmailService>();
+builder.Services.AddEmailServices(builder.Configuration);
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RoadmapService>();
 builder.Services.AddScoped<NodeService>();

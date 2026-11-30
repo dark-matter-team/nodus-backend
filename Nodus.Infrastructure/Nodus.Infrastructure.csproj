@@ -5,7 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-
+	<ItemGroup>
+	  <PackageReference Include="MailKit" Version="5.0.0" />
+	  <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.*" />
+	  <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.*" />
+	  <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.*" />
+	</ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nodus.Application\Nodus.Application.csproj" />
     <ProjectReference Include="..\Nodus.Domain\Nodus.Domain.csproj" />

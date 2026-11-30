@@ -1,4 +1,6 @@
-﻿namespace Nodus.Api.Services;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Nodus.Infrastructure.Email;
 
 public class SmtpSettings
 {
@@ -9,4 +11,7 @@ public class SmtpSettings
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FromEmail { get; set; } = string.Empty;
+
+    [Range(1_000, 120_000)]
+    public int TimeoutMs { get; set; } = 15_000;
 }
