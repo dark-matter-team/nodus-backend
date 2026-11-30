@@ -17,6 +17,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.Configure<DatabaseSettings>(builder.Configuration.GetSection(DatabaseSettings.SectionName));
+
 builder.Services.AddHealthChecks()
     .AddNpgSql(
         connectionString!,
@@ -89,6 +91,8 @@ builder.Services.AddScoped<CatalogService>();
 
 var app = builder.Build();
 
+await app.ApplyMigrationsIfEnabledAsync();
+
 app.UseExceptionHandler();
 
 app.UseSwagger();
@@ -115,6 +119,11 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 
         await context.Response.WriteAsJsonAsync(response, context.RequestAborted);
     }
+}).AllowAnonymous().DisableRateLimiting();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
 }).AllowAnonymous().DisableRateLimiting();
 
 app.Run();
