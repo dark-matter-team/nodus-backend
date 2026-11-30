@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.Configure<DatabaseSettings>(builder.Configuration.GetSection(DatabaseSettings.SectionName));
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -79,6 +80,8 @@ builder.Services.AddScoped<NodeService>();
 builder.Services.AddScoped<CatalogService>();
 
 var app = builder.Build();
+
+await app.ApplyMigrationsIfEnabledAsync();
 
 app.UseExceptionHandler();
 

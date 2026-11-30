@@ -12,18 +12,24 @@
    ```
    *(Або використовувати локально встановлений PostgreSQL 16 на порту `5432`, налаштування підключення — у `Nodus.Api/appsettings.Development.json`).*
 
-2. **Застосувати міграції БД (створити таблиці):**
+2. **Запустити сервер та відкрити Swagger UI:**
    ```bash
    cd Nodus.Api
-   dotnet ef database update
-   ```
-
-3. **Запустити сервер та відкрити Swagger UI:**
-   ```bash
    dotnet run
    ```
    Після запуску сторінка з усіма 20 ендпоінтами доступна в браузері за адресою:
    `http://localhost:5033/swagger`
+
+### Міграції БД
+Міграції застосовуються самі під час старту сервера: він створює таблиці в порожній базі й доганяє стару після `git pull`. У лозі видно, які міграції застосовано. Якщо міграція падає, сервер не стартує, а помилка видна в лозі.
+
+- Вмикає це налаштування `Database:ApplyMigrationsOnStartup` (`true` в `appsettings.json`). На Azure — App Setting `Database__ApplyMigrationsOnStartup`.
+- Вимкнути: `"Database": { "ApplyMigrationsOnStartup": false }` у `appsettings.Development.json`. Тоді застосовуйте міграції вручну:
+  ```bash
+  cd Nodus.Api
+  dotnet ef database update
+  ```
+- Застосовувати міграції під час старту безпечно лише для одного екземпляра сервера, як у нас зараз.
 
 ## Структура проєкту
 
