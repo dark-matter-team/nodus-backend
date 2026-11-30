@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Nodus.Api.Data;
 using Nodus.Api.DTOs;
+using Nodus.Application.Generation;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using Nodus.Agent.Pipeline;
 using Nodus.Api.Exceptions;
 
 namespace Nodus.Api.Services;
 
-public class RoadmapService(AppDbContext dbContext, RoadmapGenerator generator, ILogger<RoadmapService> logger)
+public class RoadmapService(AppDbContext dbContext, IAiGenerationClient aiClient, ILogger<RoadmapService> logger)
 {
     public async Task<RoadmapFullDto> GenerateAndSaveTreeAsync(
         Guid userId, GenerateRoadmapRequest request, CancellationToken cancellationToken = default)
@@ -23,27 +23,20 @@ public class RoadmapService(AppDbContext dbContext, RoadmapGenerator generator, 
         if ((request.TimeCommitment?.Trim().Length ?? 0) > FieldLimits.TimeCommitment)
             throw new ValidationException($"Time commitment cannot exceed {FieldLimits.TimeCommitment} characters");
 
-        var profile = AiRoadmapMapper.ToProfile(request, goal);
+        var hoursPerWeek = TimeCommitment.ParseHoursPerWeek(request.TimeCommitment);
 
-        GenerationResult result;
+        AiGenerationResult result;
         try
         {
-            result = await generator.GenerateAsync(profile, ct: cancellationToken);
+            result = await aiClient.GenerateAsync(
+                AiRoadmapMapper.ToRequest(goal, request.KnowledgeLevel, hoursPerWeek), cancellationToken);
         }
-        catch (RoadmapGenerationException ex)
+        catch (AiGenerationException ex)
         {
-            // The agent's own message is safe to show (e.g. the model could not build a valid graph).
-            logger.LogWarning(ex, "AI generation failed for goal '{Goal}'", goal);
-            throw new ServiceUnavailableException($"Could not generate the roadmap: {ex.Message}");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            // Provider errors and timeouts: details go to the log only.
-            logger.LogError(ex, "AI provider error for goal '{Goal}'", goal);
-            throw new ServiceUnavailableException("The AI service is temporarily unavailable. Please try again in a minute.");
+            throw new ServiceUnavailableException(ex.Message);
         }
 
-        var roadmap = AiRoadmapMapper.ToEntity(result.Roadmap, userId, request, goal, profile.HoursPerWeek);
+        var roadmap = AiRoadmapMapper.ToEntity(result.Draft, userId, goal, request.KnowledgeLevel, hoursPerWeek);
 
         // The whole tree (roadmap, nodes, checklist items) is inserted by one SaveChanges = one transaction.
         dbContext.Roadmaps.Add(roadmap);
