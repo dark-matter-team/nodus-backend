@@ -9,9 +9,9 @@ namespace Nodus.Infrastructure.AiGeneration;
 /// Runs the AI generation inside the backend process (the Nodus.Agent copy) and returns it in the
 /// AI service's contract shape. Removed together with Nodus.Agent once the backend calls the AI service (KNU-100).
 /// </summary>
-public sealed class InProcessAiGenerationClient(
+public sealed class EmbeddedAiGenerationClient(
     RoadmapGenerator generator,
-    ILogger<InProcessAiGenerationClient> logger) : IAiGenerationClient
+    ILogger<EmbeddedAiGenerationClient> logger) : IAiGenerationClient
 {
     public async Task<AiGenerationResult> GenerateAsync(AiGenerationRequest request, CancellationToken cancellationToken)
     {

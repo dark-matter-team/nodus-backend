@@ -10,9 +10,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // In-process AI generation until the backend calls the AI service (KNU-100).
+        // AI generation embedded in the backend until the backend calls the AI service (KNU-100).
         services.AddRoadmapAgent(configuration);
-        services.AddSingleton<IAiGenerationClient, InProcessAiGenerationClient>();
+        services.AddSingleton<IAiGenerationClient, EmbeddedAiGenerationClient>();
 
         return services;
     }

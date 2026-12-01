@@ -7,8 +7,8 @@ using Nodus.Infrastructure;
 
 namespace Nodus.Api.Tests;
 
-/// <summary>The in-process generator (Nodus.Agent, Fake provider) behind IAiGenerationClient.</summary>
-public class InProcessAiGenerationClientTests
+/// <summary>The generator embedded in the backend (Nodus.Agent, Fake provider) behind IAiGenerationClient.</summary>
+public class EmbeddedAiGenerationClientTests
 {
     private static readonly AiGenerationRequest Request = new("Data Engineer", KnowledgeLevel.Beginner, 5, "en", true);
 

@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- In-process AI generation until the backend calls the AI service (KNU-100). -->
+    <!-- AI generation embedded in the backend until the backend calls the AI service (KNU-100). -->
     <ProjectReference Include="..\Nodus.Agent\Nodus.Agent.csproj" />
     <ProjectReference Include="..\Nodus.Application\Nodus.Application.csproj" />
     <ProjectReference Include="..\Nodus.Domain\Nodus.Domain.csproj" />
