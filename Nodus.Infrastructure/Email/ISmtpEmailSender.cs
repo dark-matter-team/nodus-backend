@@ -1,6 +1,6 @@
-﻿namespace Nodus.Api.Services;
+﻿namespace Nodus.Infrastructure.Email;
 
-public interface IEmailService
+public interface ISmtpEmailSender
 {
     Task SendEmailAsync(
         string toEmail,

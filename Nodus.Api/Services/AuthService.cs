@@ -14,6 +14,7 @@ using Nodus.Domain.Entities;
 using Nodus.Api.Exceptions;
 using Nodus.Api.Middleware;
 using Npgsql;
+using Nodus.Application.Interfaces;
 
 namespace Nodus.Api.Services;
 
