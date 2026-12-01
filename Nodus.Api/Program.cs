@@ -1,20 +1,30 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Nodus.Agent;
 using Nodus.Api.Data;
 using Nodus.Api.Middleware;
 using Nodus.Api.Services;
 using Nodus.Infrastructure.Email;
+using Nodus.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
+
 builder.Services.Configure<DatabaseSettings>(builder.Configuration.GetSection(DatabaseSettings.SectionName));
+
+builder.Services.AddHealthChecks()
+    .AddNpgSql(
+        connectionString!,
+        name: "database",
+        timeout: TimeSpan.FromSeconds(5));
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -70,7 +80,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Events = new JwtBearerEvents { OnTokenValidated = TokenVersionValidation.ValidateAsync };
     });
 
-builder.Services.AddRoadmapAgent(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGenerateRateLimiter(builder.Configuration);
 
 builder.Services.AddEmailServices(builder.Configuration);
@@ -93,5 +103,27 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        var response = new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString()
+            })
+        };
+
+        await context.Response.WriteAsJsonAsync(response, context.RequestAborted);
+    }
+}).AllowAnonymous().DisableRateLimiting();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
+}).AllowAnonymous().DisableRateLimiting();
 
 app.Run();
