@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -157,8 +158,9 @@ public class AuthService(
             return;
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        user.PasswordResetCode = code;
+        user.PasswordResetCodeHash = BCrypt.Net.BCrypt.HashPassword(code);
         user.PasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
+        user.PasswordResetFailedAttempts = 0;
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -178,14 +180,8 @@ public class AuthService(
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == email);
 
-        if (user is null ||
-            string.IsNullOrEmpty(user.PasswordResetCode) ||
-            user.PasswordResetCode != normalizedCode ||
-            user.PasswordResetCodeExpiresAt is null ||
-            user.PasswordResetCodeExpiresAt <= DateTime.UtcNow)
-        {
+        if (!IsValidResetCode(user, normalizedCode))
             throw new ValidationException("Invalid or expired reset code");
-        }
     }
 
     public async Task ResetPasswordAsync(string email, string code, string newPassword)
@@ -196,17 +192,12 @@ public class AuthService(
 
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == email);
 
-        if (user is null ||
-            string.IsNullOrEmpty(user.PasswordResetCode) ||
-            user.PasswordResetCode != normalizedCode ||
-            user.PasswordResetCodeExpiresAt is null ||
-            user.PasswordResetCodeExpiresAt <= DateTime.UtcNow)
-        {
+        if (!IsValidResetCode(user, normalizedCode))
             throw new ValidationException("Invalid or expired reset code");
-        }
 
-        user.PasswordResetCode = null;
+        user.PasswordResetCodeHash = null;
         user.PasswordResetCodeExpiresAt = null;
+        user.PasswordResetFailedAttempts = 0;
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.TokenVersion++; // sign out every device that used the old password
 
@@ -322,4 +313,9 @@ public class AuthService(
         if (password.Length > 72)
             throw new ValidationException("Password cannot exceed 72 characters");
     }
+
+    private static bool IsValidResetCode([NotNullWhen(true)] User? user, string code) =>
+        user is { PasswordResetCodeHash: not null, PasswordResetCodeExpiresAt: not null } &&
+        user.PasswordResetCodeExpiresAt > DateTime.UtcNow &&
+        BCrypt.Net.BCrypt.Verify(code, user.PasswordResetCodeHash);
 }

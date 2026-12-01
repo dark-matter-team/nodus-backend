@@ -23,7 +23,74 @@ namespace Nodus.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Nodus.Api.Entities.NodeChecklistItem", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.Generation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GoalPrompt")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("HoursPerWeek")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("InputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("KnowledgeLevel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("OutputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RoadmapId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoadmapId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Generations_UserId_Active")
+                        .HasFilter("\"Status\" IN ('Queued', 'Generating')");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("Generations");
+                });
+
+            modelBuilder.Entity("Nodus.Domain.Entities.NodeChecklistItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -50,7 +117,7 @@ namespace Nodus.Api.Migrations
                     b.ToTable("NodeChecklistItems");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.Roadmap", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.Roadmap", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -72,6 +139,9 @@ namespace Nodus.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<int>("HoursPerWeek")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("IsPublic")
                         .HasColumnType("boolean");
@@ -96,11 +166,6 @@ namespace Nodus.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
-                    b.Property<string>("TimeCommitment")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -121,7 +186,7 @@ namespace Nodus.Api.Migrations
                     b.ToTable("Roadmaps");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.RoadmapNode", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.RoadmapNode", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -173,7 +238,7 @@ namespace Nodus.Api.Migrations
                     b.ToTable("RoadmapNodes");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.User", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -202,13 +267,14 @@ namespace Nodus.Api.Migrations
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
 
-                    b.Property<string>("PasswordResetCode")
-                        .HasMaxLength(6)
-                        .HasColumnType("character(6)")
-                        .IsFixedLength();
-
                     b.Property<DateTime?>("PasswordResetCodeExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetCodeHash")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PasswordResetFailedAttempts")
+                        .HasColumnType("integer");
 
                     b.Property<int>("TokenVersion")
                         .HasColumnType("integer");
@@ -221,9 +287,23 @@ namespace Nodus.Api.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.NodeChecklistItem", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.Generation", b =>
                 {
-                    b.HasOne("Nodus.Api.Entities.RoadmapNode", "Node")
+                    b.HasOne("Nodus.Domain.Entities.Roadmap", null)
+                        .WithMany()
+                        .HasForeignKey("RoadmapId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Nodus.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nodus.Domain.Entities.NodeChecklistItem", b =>
+                {
+                    b.HasOne("Nodus.Domain.Entities.RoadmapNode", "Node")
                         .WithMany("ChecklistItems")
                         .HasForeignKey("NodeId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -232,14 +312,14 @@ namespace Nodus.Api.Migrations
                     b.Navigation("Node");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.Roadmap", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.Roadmap", b =>
                 {
-                    b.HasOne("Nodus.Api.Entities.Roadmap", null)
+                    b.HasOne("Nodus.Domain.Entities.Roadmap", null)
                         .WithMany()
                         .HasForeignKey("ClonedFromId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Nodus.Api.Entities.User", "Owner")
+                    b.HasOne("Nodus.Domain.Entities.User", "Owner")
                         .WithMany("Roadmaps")
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -248,20 +328,20 @@ namespace Nodus.Api.Migrations
                     b.Navigation("Owner");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.RoadmapNode", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.RoadmapNode", b =>
                 {
-                    b.HasOne("Nodus.Api.Entities.RoadmapNode", "ParentNode")
+                    b.HasOne("Nodus.Domain.Entities.RoadmapNode", "ParentNode")
                         .WithMany()
                         .HasForeignKey("ParentNodeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Nodus.Api.Entities.Roadmap", "Roadmap")
+                    b.HasOne("Nodus.Domain.Entities.Roadmap", "Roadmap")
                         .WithMany("Nodes")
                         .HasForeignKey("RoadmapId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.OwnsMany("Nodus.Api.Entities.NodeResource", "Resources", b1 =>
+                    b.OwnsMany("Nodus.Domain.Entities.NodeResource", "Resources", b1 =>
                         {
                             b1.Property<Guid>("RoadmapNodeId");
 
@@ -298,17 +378,17 @@ namespace Nodus.Api.Migrations
                     b.Navigation("Roadmap");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.Roadmap", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.Roadmap", b =>
                 {
                     b.Navigation("Nodes");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.RoadmapNode", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.RoadmapNode", b =>
                 {
                     b.Navigation("ChecklistItems");
                 });
 
-            modelBuilder.Entity("Nodus.Api.Entities.User", b =>
+            modelBuilder.Entity("Nodus.Domain.Entities.User", b =>
                 {
                     b.Navigation("Roadmaps");
                 });

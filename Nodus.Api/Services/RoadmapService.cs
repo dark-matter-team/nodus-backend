@@ -20,8 +20,7 @@ public class RoadmapService(AppDbContext dbContext, RoadmapGenerator generator, 
         if (goal.Length > FieldLimits.GoalPrompt)
             throw new ValidationException($"Goal cannot exceed {FieldLimits.GoalPrompt} characters");
 
-        var timeCommitment = request.TimeCommitment?.Trim() ?? string.Empty;
-        if (timeCommitment.Length > FieldLimits.TimeCommitment)
+        if ((request.TimeCommitment?.Trim().Length ?? 0) > FieldLimits.TimeCommitment)
             throw new ValidationException($"Time commitment cannot exceed {FieldLimits.TimeCommitment} characters");
 
         var profile = AiRoadmapMapper.ToProfile(request, goal);
@@ -44,7 +43,7 @@ public class RoadmapService(AppDbContext dbContext, RoadmapGenerator generator, 
             throw new ServiceUnavailableException("The AI service is temporarily unavailable. Please try again in a minute.");
         }
 
-        var roadmap = AiRoadmapMapper.ToEntity(result.Roadmap, userId, request, goal, timeCommitment);
+        var roadmap = AiRoadmapMapper.ToEntity(result.Roadmap, userId, request, goal, profile.HoursPerWeek);
 
         // The whole tree (roadmap, nodes, checklist items) is inserted by one SaveChanges = one transaction.
         dbContext.Roadmaps.Add(roadmap);
@@ -68,7 +67,8 @@ public class RoadmapService(AppDbContext dbContext, RoadmapGenerator generator, 
                 r.Title,
                 r.Status,
                 r.KnowledgeLevel,
-                r.TimeCommitment,
+                r.HoursPerWeek,
+                r.HoursPerWeek + " h/week",
                 r.Nodes.Count,
                 r.Nodes.Count(n => n.Status == NodeStatus.Completed),
                 r.IsPublic

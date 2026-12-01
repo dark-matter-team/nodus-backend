@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Roadmap> Roadmaps => Set<Roadmap>();
     public DbSet<RoadmapNode> RoadmapNodes => Set<RoadmapNode>();
     public DbSet<NodeChecklistItem> NodeChecklistItems => Set<NodeChecklistItem>();
+    public DbSet<Generation> Generations => Set<Generation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,7 +21,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             user.Property(u => u.Email).HasMaxLength(FieldLimits.Email);
             user.Property(u => u.Nickname).HasMaxLength(FieldLimits.Nickname);
             user.Property(u => u.GoogleId).HasMaxLength(FieldLimits.GoogleId);
-            user.Property(u => u.PasswordResetCode).HasMaxLength(FieldLimits.PasswordResetCode).IsFixedLength();
 
             user.HasIndex(u => u.Email).IsUnique();
 
@@ -33,7 +33,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             roadmap.Property(r => r.Title).HasMaxLength(FieldLimits.Title);
             roadmap.Property(r => r.GoalPrompt).HasMaxLength(FieldLimits.GoalPrompt);
-            roadmap.Property(r => r.TimeCommitment).HasMaxLength(FieldLimits.TimeCommitment);
             roadmap.Property(r => r.KnowledgeLevel).HasConversion<string>().HasMaxLength(FieldLimits.EnumValue);
             roadmap.Property(r => r.Status).HasConversion<string>().HasMaxLength(FieldLimits.EnumValue);
 
@@ -72,5 +71,34 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<NodeChecklistItem>()
             .Property(i => i.Title).HasMaxLength(FieldLimits.Title);
+
+        modelBuilder.Entity<Generation>(generation =>
+        {
+            generation.Property(g => g.GoalPrompt).HasMaxLength(FieldLimits.GoalPrompt);
+            generation.Property(g => g.KnowledgeLevel).HasConversion<string>().HasMaxLength(FieldLimits.EnumValue);
+            generation.Property(g => g.Status).HasConversion<string>().HasMaxLength(FieldLimits.EnumValue);
+            generation.Property(g => g.Error).HasMaxLength(FieldLimits.GenerationError);
+            generation.Property(g => g.Model).HasMaxLength(FieldLimits.ModelName);
+
+            generation.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(g => g.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // The history stays when the generated roadmap is deleted.
+            generation.HasOne<Roadmap>()
+                .WithMany()
+                .HasForeignKey(g => g.RoadmapId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // At most one active generation per user: a second POST gets 409, and a double tap cannot slip through.
+            generation.HasIndex(g => g.UserId)
+                .IsUnique()
+                .HasFilter("\"Status\" IN ('Queued', 'Generating')")
+                .HasDatabaseName("IX_Generations_UserId_Active");
+
+            // A user's generations by time: rate limits (KNU-101) and the user FK.
+            generation.HasIndex(g => new { g.UserId, g.CreatedAt });
+        });
     }
 }

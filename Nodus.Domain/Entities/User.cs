@@ -10,8 +10,12 @@ public class User
     public string? AvatarUrl { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Roadmap> Roadmaps { get; set; } = new();
-    public string? PasswordResetCode { get; set; }
+    /// <summary>BCrypt hash of the emailed 6-digit code; the code itself is never stored.</summary>
+    public string? PasswordResetCodeHash { get; set; }
     public DateTime? PasswordResetCodeExpiresAt { get; set; }
+
+    /// <summary>Wrong codes entered for the current reset code; back to 0 when a new code is issued.</summary>
+    public int PasswordResetFailedAttempts { get; set; }
 
     /// <summary>Put into every JWT; incremented to invalidate all previously issued tokens.</summary>
     public int TokenVersion { get; set; }

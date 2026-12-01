@@ -35,7 +35,9 @@ public class AiRoadmapMapperTests
     [InlineData("10", 10)]
     [InlineData("", 5)]
     [InlineData("a lot", 5)]
-    [InlineData("200 hrs/week", 80)]
+    [InlineData("0 hrs/week", 5)]
+    [InlineData("40", 40)]
+    [InlineData("200 hrs/week", 40)]
     public void Parses_hours_per_week(string input, int expected) =>
         Assert.Equal(expected, AiRoadmapMapper.ParseHoursPerWeek(input));
 
@@ -60,7 +62,7 @@ public class AiRoadmapMapperTests
     public void Maps_ids_statuses_checklist_and_tags()
     {
         var roadmap = AiRoadmapMapper.ToEntity(
-            Roadmap(Node("a"), Node("b", ["a"])), Guid.NewGuid(), Request, "Learn Python", "5 hrs/week");
+            Roadmap(Node("a"), Node("b", ["a"])), Guid.NewGuid(), Request, "Learn Python", 5);
 
         var root = roadmap.Nodes[0];
         var child = roadmap.Nodes[1];
@@ -73,6 +75,7 @@ public class AiRoadmapMapperTests
         Assert.Equal(120, root.EstimatedMinutes);
         Assert.Equal("d w", root.Description);
         Assert.Equal(["python", "data"], roadmap.Tags);
+        Assert.Equal(5, roadmap.HoursPerWeek);
         Assert.Equal(RoadmapStatus.Active, roadmap.Status);
     }
 
@@ -84,7 +87,7 @@ public class AiRoadmapMapperTests
                 Node("a", status: AgentModels.NodeStatus.Known),
                 Node("b", ["a"]),
                 Node("c", ["b"], AgentModels.NodeStatus.Known)),
-            Guid.NewGuid(), Request, "Learn Python", "5");
+            Guid.NewGuid(), Request, "Learn Python", 5);
 
         Assert.Equal(NodeStatus.Completed, roadmap.Nodes[0].Status);
         Assert.All(roadmap.Nodes[0].ChecklistItems, i => Assert.True(i.IsCompleted));
@@ -97,7 +100,7 @@ public class AiRoadmapMapperTests
     {
         var roadmap = AiRoadmapMapper.ToEntity(
             Roadmap(Node("b", ["a"]), Node("a", status: AgentModels.NodeStatus.Known)),
-            Guid.NewGuid(), Request, "Learn Python", "5");
+            Guid.NewGuid(), Request, "Learn Python", 5);
 
         Assert.Equal(NodeStatus.Available, roadmap.Nodes[0].Status);
     }
@@ -107,7 +110,7 @@ public class AiRoadmapMapperTests
     {
         var roadmap = AiRoadmapMapper.ToEntity(
             Roadmap(Node("root"), Node("left", ["root"]), Node("right", ["root"]), Node("leaf", ["left"])),
-            Guid.NewGuid(), Request, "Learn Python", "5");
+            Guid.NewGuid(), Request, "Learn Python", 5);
 
         var byTitle = roadmap.Nodes.ToDictionary(n => n.Title);
 
