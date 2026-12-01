@@ -12,7 +12,7 @@ namespace Nodus.Api.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             // Edited by hand: the free-text TimeCommitment is converted, not dropped with its data.
-            // "5 hrs/week" -> 5; no number or 0 -> 5 (the default); capped at 40. Same rule as AiRoadmapMapper.ParseHoursPerWeek.
+            // "5 hrs/week" -> 5; no number or 0 -> 5 (the default); capped at 40. The same rule the generate request used for the free text.
             migrationBuilder.AddColumn<int>(
                 name: "HoursPerWeek",
                 table: "Roadmaps",

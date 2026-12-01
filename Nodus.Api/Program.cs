@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Nodus.Agent;
 using Nodus.Api.Data;
 using Nodus.Api.Middleware;
 using Nodus.Api.Services;
+using Nodus.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,7 +70,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Events = new JwtBearerEvents { OnTokenValidated = TokenVersionValidation.ValidateAsync };
     });
 
-builder.Services.AddRoadmapAgent(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGenerateRateLimiter(builder.Configuration);
 
 builder.Services.AddScoped<IEmailService, MailKitEmailService>();
