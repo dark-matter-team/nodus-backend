@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Nodus.Application.Interfaces;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 
 namespace Nodus.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Roadmap> Roadmaps => Set<Roadmap>();
@@ -28,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // "IX_Users_Nickname_Lower" ON lower("Nickname") is created by raw SQL in a migration,
             // because EF Core cannot describe expression indexes in the model.
         });
+
 
         modelBuilder.Entity<Roadmap>(roadmap =>
         {
@@ -101,4 +104,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             generation.HasIndex(g => new { g.UserId, g.CreatedAt });
         });
     }
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
+        Database.BeginTransactionAsync(cancellationToken);
 }
