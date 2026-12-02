@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Nodus.Application.Exceptions;
 using Nodus.Application.Generations;
+using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
 
@@ -16,6 +17,7 @@ public sealed class GenerationServiceTests : IAsyncLifetime
     private readonly SqliteTestDatabase _database = new();
     private readonly FakeTimeProvider _time = new(Now);
     private readonly GenerationCancellation _cancellation = new();
+    private readonly GenerationQueueSignal _signal = new();
     private User _user = null!;
     private User _otherUser = null!;
 
@@ -29,6 +31,97 @@ public sealed class GenerationServiceTests : IAsyncLifetime
     {
         _database.Dispose();
         return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task CreateAsync_ValidRequest_QueuesItAndWakesAWorker()
+    {
+        var dto = await CreateService().CreateAsync(_user.Id, "  Learn Go  ", KnowledgeLevel.Intermediate, 10);
+
+        Assert.Equal(GenerationStatus.Queued, dto.Status);
+        Assert.Equal("Learn Go", dto.GoalPrompt);
+        Assert.Equal(KnowledgeLevel.Intermediate, dto.KnowledgeLevel);
+        Assert.Equal(10, dto.HoursPerWeek);
+        Assert.Equal(Now.UtcDateTime, dto.CreatedAt);
+        Assert.Null(dto.StartedAt);
+        Assert.Null(dto.RoadmapId);
+
+        var saved = await LoadAsync(dto.GenerationId);
+        Assert.Equal(_user.Id, saved.UserId);
+        Assert.Equal(GenerationStatus.Queued, saved.Status);
+        Assert.True(await _signal.WaitAsync(TimeSpan.Zero, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateAsync_CreatedAtHasMicroseconds_SameAsTheDatabaseKeeps()
+    {
+        _time.Advance(TimeSpan.FromTicks(1_234_567));
+
+        var dto = await CreateService().CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5);
+
+        Assert.Equal(Now.UtcDateTime.AddTicks(1_234_560), dto.CreatedAt);
+    }
+
+    public static TheoryData<string?, KnowledgeLevel?, int?> InvalidRequests => new()
+    {
+        { null, KnowledgeLevel.Beginner, 5 },
+        { "   ", KnowledgeLevel.Beginner, 5 },
+        { new string('a', FieldLimits.GoalPrompt + 1), KnowledgeLevel.Beginner, 5 },
+        { "Learn Go", null, 5 },
+        { "Learn Go", (KnowledgeLevel)99, 5 },
+        { "Learn Go", KnowledgeLevel.Beginner, null },
+        { "Learn Go", KnowledgeLevel.Beginner, FieldLimits.MinHoursPerWeek - 1 },
+        { "Learn Go", KnowledgeLevel.Beginner, FieldLimits.MaxHoursPerWeek + 1 },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidRequests))]
+    public async Task CreateAsync_InvalidRequest_ThrowsValidationAndQueuesNothing(
+        string? goal, KnowledgeLevel? level, int? hoursPerWeek)
+    {
+        await Assert.ThrowsAsync<ValidationException>(
+            () => CreateService().CreateAsync(_user.Id, goal, level, hoursPerWeek));
+
+        Assert.Empty(await CreateService().GetActiveAsync(_user.Id));
+        Assert.False(await _signal.WaitAsync(TimeSpan.Zero, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(GenerationStatus.Queued)]
+    [InlineData(GenerationStatus.Generating)]
+    public async Task CreateAsync_UserHasAnActiveGeneration_ThrowsConflict(GenerationStatus status)
+    {
+        var active = await AddGenerationAsync(_user, status);
+
+        await Assert.ThrowsAsync<ConflictException>(
+            () => CreateService().CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5));
+
+        Assert.Equal(active.Id, Assert.Single(await CreateService().GetActiveAsync(_user.Id)).GenerationId);
+    }
+
+    [Fact]
+    public async Task CreateAsync_TwoRequestsAtTheSameMoment_SecondGetsConflict()
+    {
+        // The other request passes the same check and is saved first; the unique index stops this one.
+        var service = CreateService(new SaveAnotherActiveFirstInterceptor(_database, _user.Id));
+
+        await Assert.ThrowsAsync<ConflictException>(
+            () => service.CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5));
+
+        Assert.Single(await CreateService().GetActiveAsync(_user.Id));
+    }
+
+    [Theory]
+    [InlineData(GenerationStatus.Completed)]
+    [InlineData(GenerationStatus.Failed)]
+    [InlineData(GenerationStatus.Cancelled)]
+    public async Task CreateAsync_PreviousGenerationFinished_QueuesANewOne(GenerationStatus status)
+    {
+        await AddGenerationAsync(_user, status);
+
+        var dto = await CreateService().CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5);
+
+        Assert.Equal(GenerationStatus.Queued, dto.Status);
     }
 
     [Fact]
@@ -157,7 +250,7 @@ public sealed class GenerationServiceTests : IAsyncLifetime
     }
 
     private GenerationService CreateService(params IInterceptor[] interceptors) =>
-        new(_database.CreateContext(interceptors), _cancellation, _time);
+        new(_database.CreateContext(interceptors), _signal, _cancellation, _time);
 
     private Task<Generation> AddGenerationAsync(User user, GenerationStatus status) =>
         _database.AddGenerationAsync(user, status, Now.UtcDateTime);
@@ -180,6 +273,28 @@ public sealed class GenerationServiceTests : IAsyncLifetime
                 await complete.ExecuteNonQueryAsync(cancellationToken);
             }
 
+            return result;
+        }
+    }
+
+    // Plays a second request at the same moment: right before this save, another active generation is saved.
+    private sealed class SaveAnotherActiveFirstInterceptor(SqliteTestDatabase database, Guid userId) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            other.Generations.Add(new Generation
+            {
+                UserId = userId,
+                GoalPrompt = "Learn Go",
+                KnowledgeLevel = KnowledgeLevel.Beginner,
+                HoursPerWeek = 5,
+                Status = GenerationStatus.Queued
+            });
+            await other.SaveChangesAsync(cancellationToken);
             return result;
         }
     }

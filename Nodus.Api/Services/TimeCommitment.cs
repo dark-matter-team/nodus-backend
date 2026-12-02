@@ -5,7 +5,7 @@ namespace Nodus.Api.Services;
 
 /// <summary>
 /// Reads hours per week from the free-text timeCommitment of the synchronous generate request.
-/// Removed together with timeCommitment when the request switches to hoursPerWeek (KNU-89).
+/// Removed together with the old POST /api/roadmaps/generate once the app uses POST /api/v1/generations (KNU-40).
 /// </summary>
 public static partial class TimeCommitment
 {

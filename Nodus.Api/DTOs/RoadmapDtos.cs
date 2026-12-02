@@ -16,7 +16,7 @@ public record RoadmapSummaryDto(
     RoadmapStatus Status,
     KnowledgeLevel KnowledgeLevel,
     int HoursPerWeek,
-    // Kept only until KNU-89 so that clients that still require it keep working; use HoursPerWeek.
+    // Kept until the app moves to POST /api/v1/generations (KNU-40), so the current app keeps working; use HoursPerWeek.
     string TimeCommitment,
     int TotalNodesCount,
     int CompletedNodesCount,
