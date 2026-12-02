@@ -1,9 +1,7 @@
 using System.Data.Common;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
-using Nodus.Api.Data;
 using Nodus.Application.Exceptions;
 using Nodus.Application.Generations;
 using Nodus.Domain.Entities;
@@ -11,26 +9,27 @@ using Nodus.Domain.Enums;
 
 namespace Nodus.Api.Tests;
 
-// SQLite in memory: a real database, so the filters, ExecuteUpdate and the unique index run as SQL.
-public sealed class GenerationServiceTests : IDisposable
+public sealed class GenerationServiceTests : IAsyncLifetime
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteTestDatabase _database = new();
     private readonly FakeTimeProvider _time = new(Now);
-    private readonly User _user = new() { Email = "user@test.com", Nickname = "user" };
-    private readonly User _otherUser = new() { Email = "other@test.com", Nickname = "other" };
+    private readonly GenerationCancellation _cancellation = new();
+    private User _user = null!;
+    private User _otherUser = null!;
 
-    public GenerationServiceTests()
+    public async Task InitializeAsync()
     {
-        _connection.Open();
-        using var db = CreateDbContext();
-        db.Database.EnsureCreated();
-        db.Users.AddRange(_user, _otherUser);
-        db.SaveChanges();
+        _user = await _database.AddUserAsync("user");
+        _otherUser = await _database.AddUserAsync("other");
     }
 
-    public void Dispose() => _connection.Dispose();
+    public Task DisposeAsync()
+    {
+        _database.Dispose();
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task GetAsync_OwnGeneration_ReturnsAllContractFields()
@@ -103,6 +102,17 @@ public sealed class GenerationServiceTests : IDisposable
         Assert.Equal(Now.UtcDateTime, saved.FinishedAt);
     }
 
+    [Fact]
+    public async Task CancelAsync_RunningGeneration_StopsItsAiCall()
+    {
+        var generation = await AddGenerationAsync(_user, GenerationStatus.Generating);
+        var aiCall = _cancellation.Track(generation.Id);
+
+        await CreateService().CancelAsync(generation.Id, _user.Id);
+
+        Assert.True(aiCall.IsCancellationRequested);
+    }
+
     [Theory]
     [InlineData(GenerationStatus.Completed)]
     [InlineData(GenerationStatus.Failed)]
@@ -147,41 +157,12 @@ public sealed class GenerationServiceTests : IDisposable
     }
 
     private GenerationService CreateService(params IInterceptor[] interceptors) =>
-        new(CreateDbContext(interceptors), _time);
+        new(_database.CreateContext(interceptors), _cancellation, _time);
 
-    private AppDbContext CreateDbContext(params IInterceptor[] interceptors) =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(_connection)
-            .AddInterceptors(interceptors)
-            .Options);
+    private Task<Generation> AddGenerationAsync(User user, GenerationStatus status) =>
+        _database.AddGenerationAsync(user, status, Now.UtcDateTime);
 
-    private async Task<Generation> AddGenerationAsync(User user, GenerationStatus status)
-    {
-        var generation = new Generation
-        {
-            UserId = user.Id,
-            GoalPrompt = "Learn Go",
-            KnowledgeLevel = KnowledgeLevel.Beginner,
-            HoursPerWeek = 5,
-            Status = status,
-            CreatedAt = Now.UtcDateTime.AddMinutes(-1),
-            StartedAt = status == GenerationStatus.Queued ? null : Now.UtcDateTime.AddSeconds(-30),
-            FinishedAt = status is GenerationStatus.Completed or GenerationStatus.Failed or GenerationStatus.Cancelled
-                ? Now.UtcDateTime.AddSeconds(-5)
-                : null
-        };
-
-        await using var db = CreateDbContext();
-        db.Generations.Add(generation);
-        await db.SaveChangesAsync();
-        return generation;
-    }
-
-    private async Task<Generation> LoadAsync(Guid id)
-    {
-        await using var db = CreateDbContext();
-        return await db.Generations.AsNoTracking().SingleAsync(g => g.Id == id);
-    }
+    private Task<Generation> LoadAsync(Guid id) => _database.LoadGenerationAsync(id);
 
     // Plays the worker: right before the cancel's UPDATE runs, the generation becomes Completed.
     private sealed class CompleteBeforeUpdateInterceptor : DbCommandInterceptor

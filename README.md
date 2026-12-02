@@ -52,7 +52,7 @@
 
 **Окремого репозиторію на кожну сутність немає:** сервіси працюють через `IAppDbContext`, бо EF Core вже реалізує repository і unit of work.
 
-**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — винятки, `IAppDbContext`, контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу), маппер чернетки в дерево і `GenerationService`; у `Infrastructure` — клієнт вбудованої AI-генерації. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
+**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — винятки, `IAppDbContext`, контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу), маппер чернетки в дерево, `GenerationService` і `GenerationProcessor` (обробка черги генерацій); у `Infrastructure` — клієнт вбудованої AI-генерації і фоновий `GenerationWorker`. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
 
 `Nodus.Agent` — тимчасова копія AI-генерації, вбудована в бекенд і підключена в `Infrastructure` через `EmbeddedAiGenerationClient`. Її приберуть, коли бекенд перейде на окремий AI-сервіс.
 
