@@ -34,6 +34,14 @@ public sealed class GlobalExceptionHandler(
                 httpContext.Request.Method,
                 httpContext.Request.Path);
         }
+        else if (statusCode == StatusCodes.Status503ServiceUnavailable)
+        {
+            logger.LogWarning(
+                exception,
+                "External service unavailable while processing {Method} {Path}",
+                httpContext.Request.Method,
+                httpContext.Request.Path);
+        }
 
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(new { error = message }, cancellationToken);

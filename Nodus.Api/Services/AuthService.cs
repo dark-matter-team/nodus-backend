@@ -100,9 +100,16 @@ public class AuthService(
         {
             payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
         }
-        catch (InvalidJwtException)
+        catch (Exception ex) when (ex is InvalidJwtException
+                                       or FormatException
+                                       or ArgumentException
+                                       or Newtonsoft.Json.JsonException)
         {
             throw new UnauthorizedException("Invalid Google token");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new ServiceUnavailableException("Google authentication is unavailable", ex);
         }
 
         if (!payload.EmailVerified || string.IsNullOrEmpty(payload.Email))
