@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nodus.Agent.Pipeline;
-using Nodus.Application.Generation;
+using Nodus.Application.Generations;
 using Nodus.Domain.Enums;
 using Nodus.Infrastructure;
 

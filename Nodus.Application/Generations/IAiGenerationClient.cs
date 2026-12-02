@@ -1,4 +1,4 @@
-namespace Nodus.Application.Generation;
+namespace Nodus.Application.Generations;
 
 /// <summary>
 /// Builds a roadmap draft for a goal: in the backend process today, the separate AI service after KNU-100.
