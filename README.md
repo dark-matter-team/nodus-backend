@@ -38,7 +38,7 @@
 | Проєкт | Що містить | Залежить від |
 |---|---|---|
 | `Nodus.Domain` | Сутності (`User`, `Roadmap`, `RoadmapNode`, `NodeChecklistItem`, `NodeResource`), enum'и, `FieldLimits` | нічого |
-| `Nodus.Application` | Сценарії (сервіси Roadmaps, Nodes, Catalog, Auth, Generation) та їхні DTO; інтерфейси до всього зовнішнього (`IAppDbContext`, `IEmailSender`, `IAiGenerationClient`, `ITokenService`, `IPasswordHasher`, `IGoogleTokenValidator`, `IClock`); винятки; options | `Domain` |
+| `Nodus.Application` | Сценарії (сервіси Roadmaps, Nodes, Catalog, Auth, Generation) та їхні DTO; інтерфейси до всього зовнішнього (`IAppDbContext`, `IEmailSender`, `IAiGenerationClient`, `ITokenService`, `IPasswordHasher`, `IGoogleTokenValidator`); час — через `TimeProvider` з .NET; винятки; options | `Domain` |
 | `Nodus.Infrastructure` | Реалізації інтерфейсів: `AppDbContext` + конфігурації сутностей + міграції, MailKit, клієнт AI-сервісу, JWT / BCrypt / Google, фонові воркери | `Application`, `Domain` |
 | `Nodus.Api` | Контролери, middleware (обробка помилок, rate limits, перевірка версії токена), `Program.cs` — збирає все через DI | `Application`, `Infrastructure` |
 
@@ -52,6 +52,6 @@
 
 **Окремого репозиторію на кожну сутність немає:** сервіси працюють через `IAppDbContext`, бо EF Core вже реалізує repository і unit of work.
 
-**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу) і маппер чернетки в дерево; у `Infrastructure` — клієнт вбудованої AI-генерації. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
+**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — винятки, `IAppDbContext`, контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу), маппер чернетки в дерево і `GenerationService`; у `Infrastructure` — клієнт вбудованої AI-генерації. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
 
 `Nodus.Agent` — тимчасова копія AI-генерації, вбудована в бекенд і підключена в `Infrastructure` через `EmbeddedAiGenerationClient`. Її приберуть, коли бекенд перейде на окремий AI-сервіс.
