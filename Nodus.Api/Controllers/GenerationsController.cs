@@ -6,9 +6,11 @@ using Nodus.Application.Generations;
 
 namespace Nodus.Api.Controllers;
 
+// New endpoints are versioned in the URL; the older ones stay without a version.
+// Clients poll for the status: see docs/decisions/0001-generation-status-polling.md.
 // Not rate-limited: clients poll these every 3-5 s. Only POST /api/roadmaps/generate is limited.
 [ApiController]
-[Route("api/generations")]
+[Route("api/v1/generations")]
 [Authorize]
 public class GenerationsController(GenerationService generationService) : ControllerBase
 {
