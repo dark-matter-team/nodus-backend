@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Nodus.Api.DTOs;
 using Nodus.Api.Extensions;
 using Nodus.Api.Services;
+using Microsoft.AspNetCore.RateLimiting;
+using Nodus.Api.Middleware;
 
 namespace Nodus.Api.Controllers;
 
@@ -21,6 +23,7 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(await authService.RegisterAsync(request.Email, request.Password, request.Nickname));
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     [HttpPost("/api/auth/login")]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request)
     {
@@ -42,6 +45,7 @@ public class AuthController(AuthService authService) : ControllerBase
         return NoContent();
     }
 
+    [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
     [HttpPost("/api/auth/forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
@@ -49,6 +53,7 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(new { message = "If this email is registered, a reset code has been sent." });
     }
 
+    [EnableRateLimiting(RateLimitPolicies.ResetPassword)]
     [HttpPost("/api/auth/reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
@@ -56,6 +61,7 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(new { message = "Password has been reset successfully." });
     }
 
+    [EnableRateLimiting(RateLimitPolicies.VerifyResetCode)]
     [HttpPost("/api/auth/verify-reset-code")]
     public async Task<IActionResult> VerifyResetCode([FromBody] VerifyResetCodeRequest request)
     {

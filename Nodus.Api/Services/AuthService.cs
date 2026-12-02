@@ -22,10 +22,12 @@ public class AuthService(
     AppDbContext dbContext,
     IOptions<JwtSettings> jwtOptions,
     IOptions<GoogleSettings> googleOptions,
-    IEmailService emailService)
+    IEmailService emailService,
+    IOptions<AuthSecuritySettings>? authSecurityOptions = null)
 {
     private readonly JwtSettings _jwt = jwtOptions.Value;
     private readonly GoogleSettings _google = googleOptions.Value;
+    private readonly AuthSecuritySettings _authSecurity = authSecurityOptions?.Value ?? new AuthSecuritySettings();
 
     public async Task<AuthResponse> RegisterAsync(string email, string password, string nickname)
     {
@@ -185,11 +187,9 @@ public class AuthService(
         var normalizedCode = (code ?? string.Empty).Trim();
 
         var user = await dbContext.Users
-            .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == email);
 
-        if (!IsValidResetCode(user, normalizedCode))
-            throw new ValidationException("Invalid or expired reset code");
+        await ValidateResetCodeOrTrackFailureAsync(user, normalizedCode);
     }
 
     public async Task ResetPasswordAsync(string email, string code, string newPassword)
@@ -198,10 +198,10 @@ public class AuthService(
         var normalizedCode = (code ?? string.Empty).Trim();
         ValidatePassword(newPassword);
 
-        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == email)
+    ?? throw new ValidationException("Invalid or expired reset code");
 
-        if (!IsValidResetCode(user, normalizedCode))
-            throw new ValidationException("Invalid or expired reset code");
+        await ValidateResetCodeOrTrackFailureAsync(user, normalizedCode);
 
         user.PasswordResetCodeHash = null;
         user.PasswordResetCodeExpiresAt = null;
@@ -322,8 +322,28 @@ public class AuthService(
             throw new ValidationException("Password cannot exceed 72 characters");
     }
 
-    private static bool IsValidResetCode([NotNullWhen(true)] User? user, string code) =>
-        user is { PasswordResetCodeHash: not null, PasswordResetCodeExpiresAt: not null } &&
-        user.PasswordResetCodeExpiresAt > DateTime.UtcNow &&
-        BCrypt.Net.BCrypt.Verify(code, user.PasswordResetCodeHash);
+    private async Task ValidateResetCodeOrTrackFailureAsync(User? user, string code)
+    {
+        if (user is null ||
+            user.PasswordResetCodeHash is null ||
+            user.PasswordResetCodeExpiresAt is null ||
+            user.PasswordResetCodeExpiresAt <= DateTime.UtcNow ||
+            user.PasswordResetFailedAttempts >= _authSecurity.MaxPasswordResetFailedAttempts)
+        {
+            throw new ValidationException("Invalid or expired reset code");
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(code, user.PasswordResetCodeHash))
+        {
+            user.PasswordResetFailedAttempts++;
+            if (user.PasswordResetFailedAttempts >= _authSecurity.MaxPasswordResetFailedAttempts)
+            {
+                user.PasswordResetCodeHash = null;
+                user.PasswordResetCodeExpiresAt = null;
+            }
+
+            await dbContext.SaveChangesAsync();
+            throw new ValidationException("Invalid or expired reset code");
+        }
+    }
 }
