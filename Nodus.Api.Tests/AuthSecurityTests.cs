@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Nodus.Api.Controllers;
 using Nodus.Api.Data;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 using Nodus.Api.Middleware;
 using Nodus.Api.Services;
 using Nodus.Application.Interfaces;
