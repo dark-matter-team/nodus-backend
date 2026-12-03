@@ -18,8 +18,8 @@ public sealed class ChannelEmailQueue : IEmailQueue
         });
     }
 
-    public ValueTask EnqueueAsync(EmailMessage message, CancellationToken cancellationToken = default) =>
-        _channel.Writer.WriteAsync(message, cancellationToken);
+    public bool TryEnqueue(EmailMessage message) =>
+        _channel.Writer.TryWrite(message);
 
     public IAsyncEnumerable<EmailMessage> ReadAllAsync(CancellationToken cancellationToken) =>
         _channel.Reader.ReadAllAsync(cancellationToken);

@@ -1,4 +1,7 @@
-﻿using Moq;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
 using Nodus.Infrastructure.Email;
 
 namespace Nodus.Api.Tests;
@@ -12,11 +15,11 @@ public sealed class QueuedEmailServiceTests
         EmailMessage? capturedMessage = null;
 
         queueMock
-            .Setup(q => q.EnqueueAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((msg, _) => capturedMessage = msg)
-            .Returns(ValueTask.CompletedTask);
+            .Setup(q => q.TryEnqueue(It.IsAny<EmailMessage>()))
+            .Callback<EmailMessage>(msg => capturedMessage = msg)
+            .Returns(true);
 
-        var service = new QueuedEmailService(queueMock.Object);
+        var service = new QueuedEmailService(queueMock.Object, NullLogger<QueuedEmailService>.Instance);
 
         await service.SendEmailAsync(
             "user@example.com",
@@ -30,31 +33,40 @@ public sealed class QueuedEmailServiceTests
         Assert.Equal("<h1>Hello</h1>", capturedMessage.Body);
         Assert.True(capturedMessage.IsHtml);
 
-        queueMock.Verify(
-            q => q.EnqueueAsync(It.IsAny<EmailMessage>(), CancellationToken.None),
+        queueMock.Verify(q => q.TryEnqueue(It.IsAny<EmailMessage>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_WhenQueueIsFull_LogsWarningAndReturnsWithoutThrowing()
+    {
+        var queueMock = new Mock<IEmailQueue>();
+        queueMock.Setup(q => q.TryEnqueue(It.IsAny<EmailMessage>())).Returns(false);
+
+        var loggerMock = new Mock<ILogger<QueuedEmailService>>();
+        var service = new QueuedEmailService(queueMock.Object, loggerMock.Object);
+
+        await service.SendEmailAsync("user@example.com", "Reset Code", "123456");
+
+        loggerMock.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, _) => v != null && (v.ToString() ?? string.Empty).Contains("Email queue is full")),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
     }
 
     [Fact]
-    public async Task SendEmailAsync_IgnoresCallerCancellationToken_AndPassesNone()
+    public void ChannelEmailQueue_TryEnqueue_ReturnsFalseImmediatelyWhenFull()
     {
-        var queueMock = new Mock<IEmailQueue>();
-        queueMock
-            .Setup(q => q.EnqueueAsync(It.IsAny<EmailMessage>(), CancellationToken.None))
-            .Returns(ValueTask.CompletedTask);
+        var options = Options.Create(new EmailQueueOptions { Capacity = 1 });
+        var queue = new ChannelEmailQueue(options);
 
-        var service = new QueuedEmailService(queueMock.Object);
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
+        var first = queue.TryEnqueue(new EmailMessage("a@example.com", "S1", "B1", false));
+        var second = queue.TryEnqueue(new EmailMessage("b@example.com", "S2", "B2", false));
 
-        await service.SendEmailAsync(
-            "user@example.com",
-            "Reset Code",
-            "123456",
-            cancellationToken: cts.Token);
-
-        queueMock.Verify(
-            q => q.EnqueueAsync(It.IsAny<EmailMessage>(), CancellationToken.None),
-            Times.Once);
+        Assert.True(first);
+        Assert.False(second);
     }
 }

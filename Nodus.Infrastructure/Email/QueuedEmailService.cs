@@ -1,10 +1,13 @@
-﻿using Nodus.Application.Interfaces;
+﻿using Microsoft.Extensions.Logging;
+using Nodus.Application.Interfaces;
 
 namespace Nodus.Infrastructure.Email;
 
-public sealed class QueuedEmailService(IEmailQueue emailQueue) : IEmailService
+public sealed class QueuedEmailService(
+    IEmailQueue emailQueue,
+    ILogger<QueuedEmailService> logger) : IEmailService
 {
-    public async Task SendEmailAsync(
+    public Task SendEmailAsync(
         string toEmail,
         string subject,
         string body,
@@ -12,6 +15,15 @@ public sealed class QueuedEmailService(IEmailQueue emailQueue) : IEmailService
         CancellationToken cancellationToken = default)
     {
         var message = new EmailMessage(toEmail, subject, body, isHtml);
-        await emailQueue.EnqueueAsync(message, CancellationToken.None);
+
+        if (!emailQueue.TryEnqueue(message))
+        {
+            logger.LogWarning(
+                "Email queue is full. Dropping email with subject '{Subject}' to {Recipient}.",
+                subject,
+                toEmail);
+        }
+
+        return Task.CompletedTask;
     }
 }
