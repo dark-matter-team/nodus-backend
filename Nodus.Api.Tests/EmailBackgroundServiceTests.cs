@@ -34,7 +34,7 @@ public sealed class EmailBackgroundServiceTests
         using var worker = new EmailBackgroundService(queue, emailServiceMock.Object, options, loggerMock.Object);
         await worker.StartAsync(CancellationToken.None);
 
-        await queue.EnqueueAsync(SampleMessage);
+        Assert.True(queue.TryEnqueue(SampleMessage));
         await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await worker.StopAsync(CancellationToken.None);
@@ -79,7 +79,7 @@ public sealed class EmailBackgroundServiceTests
         using var worker = new EmailBackgroundService(queue, emailServiceMock.Object, options, loggerMock.Object);
         await worker.StartAsync(CancellationToken.None);
 
-        await queue.EnqueueAsync(SampleMessage);
+        Assert.True(queue.TryEnqueue(SampleMessage));
         await succeeded.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await worker.StopAsync(CancellationToken.None);
@@ -125,7 +125,7 @@ public sealed class EmailBackgroundServiceTests
         using var worker = new EmailBackgroundService(queue, emailServiceMock.Object, options, loggerMock.Object);
         await worker.StartAsync(CancellationToken.None);
 
-        await queue.EnqueueAsync(SampleMessage);
+        Assert.True(queue.TryEnqueue(SampleMessage));
         await errorLogged.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await worker.StopAsync(CancellationToken.None);
