@@ -1,6 +1,6 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 
 namespace Nodus.Api.Extensions;
 

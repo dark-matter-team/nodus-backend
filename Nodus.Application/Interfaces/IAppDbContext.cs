@@ -10,7 +10,7 @@ public interface IAppDbContext
     DbSet<Roadmap> Roadmaps { get; }
     DbSet<RoadmapNode> RoadmapNodes { get; }
     DbSet<NodeChecklistItem> NodeChecklistItems { get; }
-    DbSet<Nodus.Domain.Entities.Generation> Generations { get; }
+    DbSet<Generation> Generations { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

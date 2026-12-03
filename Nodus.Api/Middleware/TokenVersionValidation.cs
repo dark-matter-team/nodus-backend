@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Nodus.Api.Data;
 using Nodus.Api.Extensions;
+using Nodus.Application.Exceptions;
 
 namespace Nodus.Api.Middleware;
 
@@ -27,7 +28,7 @@ public static class TokenVersionValidation
         {
             userId = context.Principal.GetUserId();
         }
-        catch (Exceptions.UnauthorizedException)
+        catch (UnauthorizedException)
         {
             context.Fail("Invalid token");
             return;

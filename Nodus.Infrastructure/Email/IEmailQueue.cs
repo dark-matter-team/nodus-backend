@@ -2,6 +2,6 @@
 
 public interface IEmailQueue
 {
-    ValueTask EnqueueAsync(EmailMessage message, CancellationToken cancellationToken = default);
+    bool TryEnqueue(EmailMessage message);
     IAsyncEnumerable<EmailMessage> ReadAllAsync(CancellationToken cancellationToken);
 }

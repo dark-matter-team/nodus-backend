@@ -11,7 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 using Nodus.Api.Data;
 using Nodus.Api.DTOs;
 using Nodus.Domain.Entities;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 using Nodus.Api.Middleware;
 using Npgsql;
 using Nodus.Application.Interfaces;

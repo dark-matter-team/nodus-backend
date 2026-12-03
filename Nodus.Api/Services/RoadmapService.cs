@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Nodus.Api.Data;
 using Nodus.Api.DTOs;
-using Nodus.Application.Generation;
+using Nodus.Application.Generations;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 
 namespace Nodus.Api.Services;
 
