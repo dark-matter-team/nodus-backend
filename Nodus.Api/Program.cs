@@ -13,6 +13,7 @@ using Nodus.Infrastructure.Email;
 using Nodus.Infrastructure;
 using Nodus.Application.Generations;
 using Nodus.Application.Interfaces;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -67,6 +68,10 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSett
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
 
 builder.Services.Configure<GoogleSettings>(builder.Configuration.GetSection(GoogleSettings.SectionName));
+builder.Services.AddOptions<AuthSecuritySettings>()
+    .Bind(builder.Configuration.GetSection(AuthSecuritySettings.SectionName))
+    .Validate(s => s.MaxPasswordResetFailedAttempts > 0, "MaxPasswordResetFailedAttempts must be greater than 0.")
+    .ValidateOnStart();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -85,13 +90,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddGenerateRateLimiter(builder.Configuration);
+builder.Services.AddAppRateLimiters(builder.Configuration);
 
 builder.Services.AddEmailServices(builder.Configuration);
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RoadmapService>();
 builder.Services.AddScoped<NodeService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddScoped<GenerationService>();
 // The clock for new code (tests use FakeTimeProvider). TryAdd: Nodus.Agent also registers it until KNU-100.
 builder.Services.TryAddSingleton(TimeProvider.System);
@@ -100,8 +111,8 @@ var app = builder.Build();
 
 await app.ApplyMigrationsIfEnabledAsync();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
-
 app.UseSwagger();
 app.UseSwaggerUI();
 
