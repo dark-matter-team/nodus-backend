@@ -9,7 +9,7 @@ namespace Nodus.Application.Generations;
 /// <summary>
 /// Reads and cancels a user's generations. The background worker runs them.
 /// </summary>
-public class GenerationService(IAppDbContext db, TimeProvider time)
+public class GenerationService(IAppDbContext db, GenerationCancellation generationCancellation, TimeProvider time)
 {
     public async Task<GenerationDto> GetAsync(Guid generationId, Guid userId, CancellationToken cancellationToken = default)
     {
@@ -42,13 +42,17 @@ public class GenerationService(IAppDbContext db, TimeProvider time)
 
         // Atomic: the worker saves the tree only while the status is still Generating, so exactly one of them wins.
         var now = time.GetUtcNow().UtcDateTime;
-        await db.Generations
+        var cancelled = await db.Generations
             .Where(g => g.Id == generationId
                 && (g.Status == GenerationStatus.Queued || g.Status == GenerationStatus.Generating))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(g => g.Status, GenerationStatus.Cancelled)
                 .SetProperty(g => g.FinishedAt, now),
                 cancellationToken);
+
+        // Stops the AI call if a worker is running it now.
+        if (cancelled == 1)
+            generationCancellation.Cancel(generationId);
 
         return GenerationDto.FromEntity(await FindOwnAsync(generationId, userId, cancellationToken));
     }
