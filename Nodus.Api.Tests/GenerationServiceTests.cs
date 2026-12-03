@@ -16,7 +16,6 @@ public sealed class GenerationServiceTests : IAsyncLifetime
 
     private readonly SqliteTestDatabase _database = new();
     private readonly FakeTimeProvider _time = new(Now);
-    private readonly GenerationCancellation _cancellation = new();
     private readonly GenerationQueueSignal _signal = new();
     private User _user = null!;
     private User _otherUser = null!;
@@ -195,17 +194,6 @@ public sealed class GenerationServiceTests : IAsyncLifetime
         Assert.Equal(Now.UtcDateTime, saved.FinishedAt);
     }
 
-    [Fact]
-    public async Task CancelAsync_RunningGeneration_StopsItsAiCall()
-    {
-        var generation = await AddGenerationAsync(_user, GenerationStatus.Generating);
-        var aiCall = _cancellation.Track(generation.Id);
-
-        await CreateService().CancelAsync(generation.Id, _user.Id);
-
-        Assert.True(aiCall.IsCancellationRequested);
-    }
-
     [Theory]
     [InlineData(GenerationStatus.Completed)]
     [InlineData(GenerationStatus.Failed)]
@@ -250,7 +238,7 @@ public sealed class GenerationServiceTests : IAsyncLifetime
     }
 
     private GenerationService CreateService(params IInterceptor[] interceptors) =>
-        new(_database.CreateContext(interceptors), _signal, _cancellation, _time);
+        new(_database.CreateContext(interceptors), _signal, _time);
 
     private Task<Generation> AddGenerationAsync(User user, GenerationStatus status) =>
         _database.AddGenerationAsync(user, status, Now.UtcDateTime);

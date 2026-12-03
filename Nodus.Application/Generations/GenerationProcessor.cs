@@ -16,7 +16,6 @@ namespace Nodus.Application.Generations;
 public sealed class GenerationProcessor(
     IAppDbContext db,
     IAiGenerationClient aiClient,
-    GenerationCancellation cancellation,
     IOptions<GenerationOptions> options,
     TimeProvider time,
     ILogger<GenerationProcessor> logger)
@@ -43,7 +42,7 @@ public sealed class GenerationProcessor(
 
     /// <summary>
     /// Fails generations left in Generating that started before <paramref name="startedBefore"/>:
-    /// a running one always ends within the timeout, so these were left by a crash.
+    /// a running one always ends within the timeout, so these were left by a crash of some server instance.
     /// </summary>
     public async Task<int> FailInterruptedAsync(DateTime startedBefore, CancellationToken cancellationToken)
     {
@@ -93,24 +92,19 @@ public sealed class GenerationProcessor(
 
     private async Task RunAsync(Generation generation, CancellationToken stoppingToken)
     {
-        var cancelledByUser = cancellation.Track(generation.Id);
+        using var cancelled = new CancellationTokenSource();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(_options.TimeoutSeconds), time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancelledByUser, timeout.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancelled.Token, timeout.Token);
 
         try
         {
-            // A cancel between the claim and Track found nothing to stop; it is in the database.
+            // Cancelled between the claim and now: the AI is not called.
             if (!await IsGeneratingAsync(generation.Id, linked.Token))
                 return;
 
             logger.LogInformation("Generation {GenerationId} started", generation.Id);
 
-            if (_options.DebugDelaySeconds > 0)
-                await Task.Delay(TimeSpan.FromSeconds(_options.DebugDelaySeconds), time, linked.Token);
-
-            var result = await aiClient.GenerateAsync(
-                AiRoadmapMapper.ToRequest(generation.GoalPrompt, generation.KnowledgeLevel, generation.HoursPerWeek),
-                linked.Token);
+            var result = await GenerateWatchingStatusAsync(generation, cancelled, linked.Token);
 
             await CompleteAsync(generation, result);
         }
@@ -119,8 +113,8 @@ public sealed class GenerationProcessor(
             // Whatever the AI client threw, the reason is ours. A stop wins: the generation runs again after the restart.
             if (stoppingToken.IsCancellationRequested)
                 await RequeueAsync(generation.Id);
-            else if (cancelledByUser.IsCancellationRequested)
-                logger.LogInformation("Generation {GenerationId} cancelled by the user", generation.Id);
+            else if (cancelled.IsCancellationRequested)
+                logger.LogInformation("Generation {GenerationId} stopped: it is no longer Generating (cancelled)", generation.Id);
             else
                 await FailAsync(generation.Id, TimeoutError);
         }
@@ -134,9 +128,59 @@ public sealed class GenerationProcessor(
             logger.LogError(ex, "Generation {GenerationId} failed unexpectedly", generation.Id);
             await FailAsync(generation.Id, UnexpectedError);
         }
+    }
+
+    private async Task<AiGenerationResult> GenerateWatchingStatusAsync(
+        Generation generation, CancellationTokenSource cancelled, CancellationToken cancellationToken)
+    {
+        using var stopWatching = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var watch = WatchStatusAsync(generation.Id, cancelled, stopWatching.Token);
+
+        try
+        {
+            if (_options.DebugDelaySeconds > 0)
+                await Task.Delay(TimeSpan.FromSeconds(_options.DebugDelaySeconds), time, cancellationToken);
+
+            return await aiClient.GenerateAsync(
+                AiRoadmapMapper.ToRequest(generation.GoalPrompt, generation.KnowledgeLevel, generation.HoursPerWeek),
+                cancellationToken);
+        }
         finally
         {
-            cancellation.Untrack(generation.Id);
+            // The watch uses the same DbContext, so it ends before anything else is saved.
+            await stopWatching.CancelAsync();
+            await watch;
+        }
+    }
+
+    /// <summary>
+    /// A cancel can come to any server instance and only changes the status in the database. So while the AI call
+    /// runs, its status is read again every <see cref="GenerationOptions.CancelCheckSeconds"/>, and the call is
+    /// stopped once the generation is no longer Generating: no AI tokens are spent on a cancelled generation.
+    /// </summary>
+    private async Task WatchStatusAsync(Guid generationId, CancellationTokenSource cancelled, CancellationToken stopToken)
+    {
+        var interval = TimeSpan.FromSeconds(_options.CancelCheckSeconds);
+        while (!stopToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(interval, time, stopToken);
+                if (!await IsGeneratingAsync(generationId, stopToken))
+                {
+                    await cancelled.CancelAsync();
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                // For example the database is briefly unavailable: the next check tries again.
+                logger.LogWarning(ex, "Could not check the status of generation {GenerationId}", generationId);
+            }
         }
     }
 

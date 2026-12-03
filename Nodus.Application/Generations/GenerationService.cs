@@ -13,7 +13,6 @@ namespace Nodus.Application.Generations;
 public class GenerationService(
     IAppDbContext db,
     GenerationQueueSignal queueSignal,
-    GenerationCancellation generationCancellation,
     TimeProvider time)
 {
     private const string ActiveGenerationConflict =
@@ -106,17 +105,14 @@ public class GenerationService(
 
         // Atomic: the worker saves the tree only while the status is still Generating, so exactly one of them wins.
         var now = time.GetUtcNow().UtcDateTime;
-        var cancelled = await db.Generations
+        // A worker running it, on any server instance, sees the new status and stops its AI call.
+        await db.Generations
             .Where(g => g.Id == generationId
                 && (g.Status == GenerationStatus.Queued || g.Status == GenerationStatus.Generating))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(g => g.Status, GenerationStatus.Cancelled)
                 .SetProperty(g => g.FinishedAt, now),
                 cancellationToken);
-
-        // Stops the AI call if a worker is running it now.
-        if (cancelled == 1)
-            generationCancellation.Cancel(generationId);
 
         return GenerationDto.FromEntity(await FindOwnAsync(generationId, userId, cancellationToken));
     }

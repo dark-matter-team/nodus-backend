@@ -32,7 +32,6 @@ public sealed class GenerationWorkerTests : IAsyncLifetime
             .AddScoped<IAppDbContext>(_ => _database.CreateContext())
             .AddSingleton(_ai.Object)
             .AddSingleton(_signal)
-            .AddSingleton<GenerationCancellation>()
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Now))
             .AddSingleton(Options.Create(new GenerationOptions { WorkerCount = 1 }))
             .AddScoped<GenerationProcessor>()
@@ -71,6 +70,32 @@ public sealed class GenerationWorkerTests : IAsyncLifetime
         var saved = await _database.LoadGenerationAsync(generation.Id);
         Assert.Equal(GenerationStatus.Completed, saved.Status);
         Assert.NotNull(saved.RoadmapId);
+    }
+
+    [Fact]
+    public async Task Start_LeavesAnotherInstancesRunningGenerationAlone()
+    {
+        // Started 30 s ago on another server instance, which is still running it.
+        var running = await _database.AddGenerationAsync(
+            await _database.AddUserAsync("other"), GenerationStatus.Generating, Now.UtcDateTime, startedAt: Now.UtcDateTime.AddSeconds(-30));
+        var aiCalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ai.Setup(a => a.GenerateAsync(It.IsAny<AiGenerationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                aiCalled.SetResult();
+                return new AiGenerationResult(
+                    new AiRoadmapDraft("Summary", [], [new AiDraftNode { Id = "a", Title = "a", Description = "d" }]),
+                    new AiUsage(1, 1, 0), "test-model", []);
+            });
+        await _database.AddGenerationAsync(_user, GenerationStatus.Queued, Now.UtcDateTime);
+        var worker = _services.GetRequiredService<GenerationWorker>();
+
+        // The worker has started once it has taken the queued generation.
+        await worker.StartAsync(CancellationToken.None);
+        await aiCalled.Task.WaitAsync(WaitLimit);
+        await worker.StopAsync(CancellationToken.None);
+
+        Assert.Equal(GenerationStatus.Generating, (await _database.LoadGenerationAsync(running.Id)).Status);
     }
 
     [Fact]

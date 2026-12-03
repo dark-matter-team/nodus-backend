@@ -19,6 +19,10 @@ public sealed class GenerationOptions
     [Range(10, 3600)]
     public int TimeoutSeconds { get; set; } = 210;
 
+    /// <summary>While the AI call runs, the worker reads the generation's status this often, so a cancel made on any server instance stops the call.</summary>
+    [Range(1, 60)]
+    public int CancelCheckSeconds { get; set; } = 3;
+
     /// <summary>Local testing only: the worker waits this long before calling the AI, so the statuses and cancel can be seen.</summary>
     [Range(0, 600)]
     public int DebugDelaySeconds { get; set; }
