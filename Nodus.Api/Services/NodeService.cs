@@ -4,7 +4,7 @@ using Nodus.Api.DTOs;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 
 namespace Nodus.Api.Services;
 

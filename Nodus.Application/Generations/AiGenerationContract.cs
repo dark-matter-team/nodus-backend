@@ -1,6 +1,6 @@
 using Nodus.Domain.Enums;
 
-namespace Nodus.Application.Generation;
+namespace Nodus.Application.Generations;
 
 // The request and the answer of an AI generation, shaped like POST /v1/generate in ai-service-contract.md.
 // Both the generator embedded in the backend and the separate AI service (KNU-100) return these types,

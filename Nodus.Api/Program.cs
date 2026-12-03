@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Nodus.Api.Data;
@@ -10,6 +11,7 @@ using Nodus.Api.Middleware;
 using Nodus.Api.Services;
 using Nodus.Infrastructure.Email;
 using Nodus.Infrastructure;
+using Nodus.Application.Generations;
 using Nodus.Application.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -90,6 +92,9 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RoadmapService>();
 builder.Services.AddScoped<NodeService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<GenerationService>();
+// The clock for new code (tests use FakeTimeProvider). TryAdd: Nodus.Agent also registers it until KNU-100.
+builder.Services.TryAddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 

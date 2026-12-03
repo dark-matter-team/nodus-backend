@@ -1,5 +1,5 @@
 using Nodus.Api.Services;
-using Nodus.Application.Generation;
+using Nodus.Application.Generations;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
 

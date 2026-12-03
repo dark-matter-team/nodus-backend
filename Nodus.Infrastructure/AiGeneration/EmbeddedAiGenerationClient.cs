@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Nodus.Agent.Pipeline;
-using Nodus.Application.Generation;
+using Nodus.Application.Generations;
 using AgentModels = Nodus.Agent.Models;
 
 namespace Nodus.Infrastructure.AiGeneration;

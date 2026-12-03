@@ -3,7 +3,7 @@ using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
 
-namespace Nodus.Application.Generation;
+namespace Nodus.Application.Generations;
 
 /// <summary>
 /// Builds the AI request for a goal and turns the AI's draft into database entities:

@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
-using Nodus.Api.Exceptions;
+using Nodus.Application.Exceptions;
 
 namespace Nodus.Api.Middleware;
 
