@@ -56,10 +56,18 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddOptions<CorsSettings>()
+    .Bind(builder.Configuration.GetSection(CorsSettings.SectionName))
+    .Validate(
+        CorsPolicies.AreSettingsValid,
+        "Cors configuration must define at least one AllowedOrigins or AllowedOriginPatterns entry, and each pattern must have the format scheme://prefix*suffix with a single '*'.")
+    .ValidateOnStart();
+
+var corsSettings = builder.Configuration.GetSection(CorsSettings.SectionName).Get<CorsSettings>() ?? new CorsSettings();
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
+    options.AddPolicy(CorsPolicies.AllowedWebOrigins, policy =>
+        policy.SetIsOriginAllowed(origin => CorsPolicies.IsOriginAllowed(origin, corsSettings))
               .AllowAnyMethod()
               .AllowAnyHeader());
 });
@@ -116,7 +124,7 @@ app.UseExceptionHandler();
 app.UseSwagger();
 app.UseSwaggerUI();
 
-app.UseCors("AllowAll");
+app.UseCors(CorsPolicies.AllowedWebOrigins);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
