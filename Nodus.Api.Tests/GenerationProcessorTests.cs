@@ -17,7 +17,6 @@ public sealed class GenerationProcessorTests : IAsyncLifetime
 
     private readonly SqliteTestDatabase _database = new();
     private readonly FakeTimeProvider _time = new(Now);
-    private readonly GenerationCancellation _cancellation = new();
     private readonly GenerationOptions _options = new();
     private readonly Mock<IAiGenerationClient> _ai = new();
     private User _user = null!;
@@ -152,15 +151,42 @@ public sealed class GenerationProcessorTests : IAsyncLifetime
     {
         var generation = await _database.AddGenerationAsync(_user, GenerationStatus.Queued, Now.UtcDateTime);
         var aiStarted = AiWaitsForCancellation();
-        var service = new GenerationService(_database.CreateContext(), _cancellation, _time);
+        var service = new GenerationService(_database.CreateContext(), new GenerationQueueSignal(), _time);
 
         var processing = CreateProcessor().ProcessNextAsync(CancellationToken.None);
         await aiStarted;
         await service.CancelAsync(generation.Id, _user.Id);
-        await processing;
+        // The cancel only changes the status; the worker sees it at its next check and stops the AI call.
+        _time.Advance(TimeSpan.FromSeconds(_options.CancelCheckSeconds));
+        await processing.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal(GenerationStatus.Cancelled, (await _database.LoadGenerationAsync(generation.Id)).Status);
         await AssertNoRoadmapsAsync();
+    }
+
+    [Fact]
+    public async Task ProcessNextAsync_StillGenerating_AiCallIsNotStoppedByTheStatusChecks()
+    {
+        var generation = await _database.AddGenerationAsync(_user, GenerationStatus.Queued, Now.UtcDateTime);
+        var checksDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ai.Setup(a => a.GenerateAsync(It.IsAny<AiGenerationRequest>(), It.IsAny<CancellationToken>()))
+            .Returns<AiGenerationRequest, CancellationToken>(async (_, cancellationToken) =>
+            {
+                await checksDone.Task.WaitAsync(cancellationToken);
+                return Result();
+            });
+
+        var processing = CreateProcessor().ProcessNextAsync(CancellationToken.None);
+        // A few status checks pass while the AI works; the generation is still Generating, so nothing stops it.
+        for (var i = 0; i < 3; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(_options.CancelCheckSeconds));
+            await Task.Delay(50);
+        }
+        checksDone.SetResult();
+        await processing;
+
+        Assert.Equal(GenerationStatus.Completed, (await _database.LoadGenerationAsync(generation.Id)).Status);
     }
 
     [Fact]
@@ -217,7 +243,6 @@ public sealed class GenerationProcessorTests : IAsyncLifetime
     private GenerationProcessor CreateProcessor(params IInterceptor[] interceptors) => new(
         _database.CreateContext(interceptors),
         _ai.Object,
-        _cancellation,
         Options.Create(_options),
         _time,
         NullLogger<GenerationProcessor>.Instance);

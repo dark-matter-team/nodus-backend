@@ -43,6 +43,8 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    // The product name the users see; the code keeps the Nodus name until after the demo.
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "NodiSpace API", Version = "v1" });
     options.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,

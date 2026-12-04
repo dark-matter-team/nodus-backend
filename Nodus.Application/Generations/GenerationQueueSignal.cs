@@ -7,7 +7,7 @@ public sealed class GenerationQueueSignal
 
     public void Notify() => _signal.Release();
 
-    /// <summary>Returns when a generation is queued or the timeout passes.</summary>
-    public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
+    /// <summary>Returns when a generation is queued (true) or the timeout passes (false).</summary>
+    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
         _signal.WaitAsync(timeout, cancellationToken);
 }

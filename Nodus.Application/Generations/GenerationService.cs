@@ -1,16 +1,79 @@
 using Microsoft.EntityFrameworkCore;
 using Nodus.Application.Exceptions;
 using Nodus.Application.Interfaces;
+using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
 
 namespace Nodus.Application.Generations;
 
 /// <summary>
-/// Reads and cancels a user's generations. The background worker runs them.
+/// Creates, reads and cancels a user's generations. The background worker runs them.
 /// </summary>
-public class GenerationService(IAppDbContext db, GenerationCancellation generationCancellation, TimeProvider time)
+public class GenerationService(
+    IAppDbContext db,
+    GenerationQueueSignal queueSignal,
+    TimeProvider time)
 {
+    private const string ActiveGenerationConflict =
+        "You already have a roadmap generation in progress. Wait for it to finish or cancel it.";
+
+    /// <summary>
+    /// Queues a roadmap generation and returns at once; a background worker runs it.
+    /// One active generation per user: a second one (or a double tap) is a conflict.
+    /// </summary>
+    public async Task<GenerationDto> CreateAsync(
+        Guid userId,
+        string? goalPrompt,
+        KnowledgeLevel? knowledgeLevel,
+        int? hoursPerWeek,
+        CancellationToken cancellationToken = default)
+    {
+        var goal = goalPrompt?.Trim();
+        if (string.IsNullOrEmpty(goal))
+            throw new ValidationException("Goal cannot be empty");
+        if (goal.Length > FieldLimits.GoalPrompt)
+            throw new ValidationException($"Goal cannot exceed {FieldLimits.GoalPrompt} characters");
+        if (knowledgeLevel is not { } level || !Enum.IsDefined(level))
+            throw new ValidationException("Knowledge level must be Beginner, Intermediate or Advanced");
+        if (hoursPerWeek is not (>= FieldLimits.MinHoursPerWeek and <= FieldLimits.MaxHoursPerWeek))
+            throw new ValidationException(
+                $"Hours per week must be between {FieldLimits.MinHoursPerWeek} and {FieldLimits.MaxHoursPerWeek}");
+
+        // The usual case is answered without a failed insert; the unique index below covers the race.
+        if (await HasActiveAsync(userId, cancellationToken))
+            throw new ConflictException(ActiveGenerationConflict);
+
+        // PostgreSQL keeps microseconds: cut the rest, so this response and every later GET show the same createdAt.
+        var now = time.GetUtcNow().UtcDateTime;
+        var generation = new Generation
+        {
+            UserId = userId,
+            GoalPrompt = goal,
+            KnowledgeLevel = level,
+            HoursPerWeek = hoursPerWeek.Value,
+            Status = GenerationStatus.Queued,
+            CreatedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond))
+        };
+        db.Generations.Add(generation);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Two requests at the same moment: the unique index let only one in. Checking the state instead of
+            // the database error code works the same on PostgreSQL and SQLite.
+            if (await HasActiveAsync(userId, CancellationToken.None))
+                throw new ConflictException(ActiveGenerationConflict);
+            throw;
+        }
+
+        queueSignal.Notify();
+        return GenerationDto.FromEntity(generation);
+    }
+
     public async Task<GenerationDto> GetAsync(Guid generationId, Guid userId, CancellationToken cancellationToken = default)
     {
         var generation = await FindOwnAsync(generationId, userId, cancellationToken);
@@ -42,17 +105,14 @@ public class GenerationService(IAppDbContext db, GenerationCancellation generati
 
         // Atomic: the worker saves the tree only while the status is still Generating, so exactly one of them wins.
         var now = time.GetUtcNow().UtcDateTime;
-        var cancelled = await db.Generations
+        // A worker running it, on any server instance, sees the new status and stops its AI call.
+        await db.Generations
             .Where(g => g.Id == generationId
                 && (g.Status == GenerationStatus.Queued || g.Status == GenerationStatus.Generating))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(g => g.Status, GenerationStatus.Cancelled)
                 .SetProperty(g => g.FinishedAt, now),
                 cancellationToken);
-
-        // Stops the AI call if a worker is running it now.
-        if (cancelled == 1)
-            generationCancellation.Cancel(generationId);
 
         return GenerationDto.FromEntity(await FindOwnAsync(generationId, userId, cancellationToken));
     }
@@ -65,6 +125,10 @@ public class GenerationService(IAppDbContext db, GenerationCancellation generati
             .FirstOrDefaultAsync(g => g.Id == generationId && g.UserId == userId, cancellationToken)
             ?? throw new NotFoundException("Generation not found.");
     }
+
+    private Task<bool> HasActiveAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Generations.AnyAsync(g => g.UserId == userId
+            && (g.Status == GenerationStatus.Queued || g.Status == GenerationStatus.Generating), cancellationToken);
 
     private static bool IsFinal(GenerationStatus status) =>
         status is GenerationStatus.Completed or GenerationStatus.Failed or GenerationStatus.Cancelled;

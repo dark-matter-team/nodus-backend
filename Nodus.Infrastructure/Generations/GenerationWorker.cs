@@ -22,9 +22,8 @@ public sealed class GenerationWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Nothing runs yet, so every Generating row was left by a crash (one server instance).
-        await FailInterruptedAsync(time.GetUtcNow().UtcDateTime, stoppingToken);
-
+        // Nothing is failed on start: a Generating row may belong to another server instance that is running it.
+        // Generations of a crashed instance are failed by the clean-up loop once they are older than the timeout.
         var loops = Enumerable.Range(0, _options.WorkerCount).Select(_ => RunLoopAsync(stoppingToken)).ToList();
         loops.Add(CleanUpLoopAsync(stoppingToken));
         await Task.WhenAll(loops);

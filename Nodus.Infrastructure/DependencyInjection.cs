@@ -20,7 +20,6 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(GenerationOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        services.AddSingleton<GenerationCancellation>();
         services.AddSingleton<GenerationQueueSignal>();
         services.AddScoped<GenerationProcessor>();
         services.AddHostedService<GenerationWorker>();

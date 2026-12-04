@@ -14,6 +14,9 @@ namespace Nodus.Api.Controllers;
 public class RoadmapsController(RoadmapService roadmapService) : ControllerBase
 {
     // Generation calls the AI (30-90 s, free-tier quota), so it is rate-limited per user.
+    // Deprecated: the app moves to POST /api/v1/generations (async, KNU-40). Kept until then, so the
+    // current app keeps working; removed together with timeCommitment in GET /api/roadmaps.
+    [Obsolete("Use POST /api/v1/generations.")]
     [HttpPost("generate")]
     [EnableRateLimiting(RateLimitPolicies.Generate)]
     public async Task<ActionResult<RoadmapFullDto>> GenerateRoadmap([FromBody] GenerateRoadmapRequest request)
