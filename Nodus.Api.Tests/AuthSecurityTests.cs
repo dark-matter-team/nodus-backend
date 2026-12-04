@@ -9,9 +9,10 @@ using Nodus.Api.Controllers;
 using Nodus.Api.Data;
 using Nodus.Application.Exceptions;
 using Nodus.Api.Middleware;
-using Nodus.Api.Services;
 using Nodus.Application.Interfaces;
 using Nodus.Domain.Entities;
+using Nodus.Application.Auth;
+using Nodus.Infrastructure.Auth;
 
 namespace Nodus.Api.Tests;
 
@@ -45,7 +46,13 @@ public class AuthSecurityTests
             MaxPasswordResetFailedAttempts = maxFailedAttempts
         });
 
-        return new AuthService(dbContext, jwtOptions, googleOptions, emailService.Object, securityOptions);
+        return new AuthService(
+            dbContext,
+            new JwtTokenGenerator(jwtOptions),
+            new GoogleTokenValidator(googleOptions),
+            new BcryptPasswordHasher(),
+            emailService.Object,
+            securityOptions);
     }
 
     private static async Task<User> SeedUserWithResetCodeAsync(AppDbContext dbContext, string email = "user@example.com")

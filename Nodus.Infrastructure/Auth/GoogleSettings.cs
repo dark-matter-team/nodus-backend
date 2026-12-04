@@ -1,4 +1,4 @@
-﻿namespace Nodus.Api.Services;
+﻿namespace Nodus.Infrastructure.Auth;
 
 public class GoogleSettings
 {
