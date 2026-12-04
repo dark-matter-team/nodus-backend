@@ -26,4 +26,12 @@ public sealed class GenerationOptions
     /// <summary>Local testing only: the worker waits this long before calling the AI, so the statuses and cancel can be seen.</summary>
     [Range(0, 600)]
     public int DebugDelaySeconds { get; set; }
+
+    /// <summary>Maximum number of new generations a single user can start per UTC day.</summary>
+    [Range(1, 1000)]
+    public int DailyLimitPerUser { get; set; } = 10;
+
+    /// <summary>Maximum number of new generations across all users per UTC day.</summary>
+    [Range(1, 100000)]
+    public int GlobalDailyLimit { get; set; } = 200;
 }

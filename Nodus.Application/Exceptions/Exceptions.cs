@@ -15,3 +15,5 @@ public sealed class ConflictException(string message) : AppException(message);
 
 public sealed class ServiceUnavailableException(string message, Exception? innerException = null)
     : AppException(message, innerException);
+
+public sealed class TooManyRequestsException(string message) : AppException(message);
