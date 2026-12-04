@@ -1,4 +1,4 @@
-﻿namespace Nodus.Api.Services;
+﻿namespace Nodus.Application.Auth;
 
 public sealed class AuthSecuritySettings
 {

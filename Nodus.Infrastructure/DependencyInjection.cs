@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nodus.Agent;
+using Nodus.Application.Auth;
 using Nodus.Application.Generations;
 using Nodus.Infrastructure.AiGeneration;
+using Nodus.Infrastructure.Auth;
 using Nodus.Infrastructure.Generations;
 
 namespace Nodus.Infrastructure;
@@ -23,6 +25,18 @@ public static class DependencyInjection
         services.AddSingleton<GenerationQueueSignal>();
         services.AddScoped<GenerationProcessor>();
         services.AddHostedService<GenerationWorker>();
+
+        // Auth (KNU-99).
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
+        services.AddOptions<AuthSecuritySettings>()
+            .Bind(configuration.GetSection(AuthSecuritySettings.SectionName))
+            .Validate(s => s.MaxPasswordResetFailedAttempts > 0, "MaxPasswordResetFailedAttempts must be greater than 0.")
+            .ValidateOnStart();
+        services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddScoped<AuthService>();
 
         return services;
     }

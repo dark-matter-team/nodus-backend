@@ -1,4 +1,4 @@
-namespace Nodus.Api.DTOs;
+namespace Nodus.Application.Auth;
 
 public record GoogleAuthRequest(string IdToken);
 public record RegisterRequest(string Email, string Password, string Nickname);

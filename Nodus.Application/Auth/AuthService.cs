@@ -1,32 +1,22 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Net.Mail;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using Google.Apis.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
-using Nodus.Api.Data;
-using Nodus.Api.DTOs;
-using Nodus.Domain.Entities;
 using Nodus.Application.Exceptions;
-using Nodus.Api.Middleware;
-using Npgsql;
 using Nodus.Application.Interfaces;
+using Nodus.Domain.Entities;
+using System.Data.Common;
+using System.Net.Mail;
+using System.Security.Cryptography;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Application.Auth;
 
 public class AuthService(
-    AppDbContext dbContext,
-    IOptions<JwtSettings> jwtOptions,
-    IOptions<GoogleSettings> googleOptions,
+    IAppDbContext dbContext,
+    IJwtTokenGenerator jwtTokenGenerator,
+    IGoogleTokenValidator googleTokenValidator,
+    IPasswordHasher passwordHasher,
     IEmailService emailService,
     IOptions<AuthSecuritySettings>? authSecurityOptions = null)
 {
-    private readonly JwtSettings _jwt = jwtOptions.Value;
-    private readonly GoogleSettings _google = googleOptions.Value;
     private readonly AuthSecuritySettings _authSecurity = authSecurityOptions?.Value ?? new AuthSecuritySettings();
 
     public async Task<AuthResponse> RegisterAsync(string email, string password, string nickname)
@@ -45,7 +35,7 @@ public class AuthService(
             Id = Guid.NewGuid(),
             Email = email,
             Nickname = nickname,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = passwordHasher.Hash(password),
             CreatedAt = DateTime.UtcNow,
             AvatarUrl = $"https://api.dicebear.com/7.x/bottts/svg?seed={Uri.EscapeDataString(nickname)}"
         };
@@ -56,7 +46,7 @@ public class AuthService(
         {
             await dbContext.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23505" })
         {
             throw new ConflictException("A user with this email or nickname already exists");
         }
@@ -76,7 +66,7 @@ public class AuthService(
         if (user is null ||
             user.PasswordHash is null ||
             string.IsNullOrEmpty(password) ||
-            !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+            !passwordHasher.Verify(password, user.PasswordHash))
         {
             throw new UnauthorizedException("Invalid credentials");
         }
@@ -88,34 +78,7 @@ public class AuthService(
         if (string.IsNullOrWhiteSpace(idToken))
             throw new ValidationException("Google ID token is required");
 
-        var allowedAudiences = _google.GetAllClientIds();
-        if (allowedAudiences.Count == 0)
-            throw new InvalidOperationException("Google OAuth client IDs are not configured.");
-
-        var settings = new GoogleJsonWebSignature.ValidationSettings
-        {
-            Audience = allowedAudiences
-        };
-
-        GoogleJsonWebSignature.Payload payload;
-        try
-        {
-            payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
-        }
-        catch (Exception ex) when (ex is InvalidJwtException
-                                       or FormatException
-                                       or ArgumentException
-                                       or Newtonsoft.Json.JsonException)
-        {
-            throw new UnauthorizedException("Invalid Google token");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            throw new ServiceUnavailableException("Google authentication is unavailable", ex);
-        }
-
-        if (!payload.EmailVerified || string.IsNullOrEmpty(payload.Email))
-            throw new UnauthorizedException("Google account email is missing or not verified");
+        var payload = await googleTokenValidator.ValidateAsync(idToken);
 
         var email = NormalizeEmail(payload.Email);
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.GoogleId == payload.Subject || u.Email == email);
@@ -150,7 +113,7 @@ public class AuthService(
         {
             await dbContext.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23505" })
         {
             throw new ConflictException("A user with this email or nickname already exists");
         }
@@ -168,7 +131,7 @@ public class AuthService(
             return;
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        user.PasswordResetCodeHash = BCrypt.Net.BCrypt.HashPassword(code);
+        user.PasswordResetCodeHash = passwordHasher.Hash(code);
         user.PasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
         user.PasswordResetFailedAttempts = 0;
 
@@ -206,7 +169,7 @@ public class AuthService(
         user.PasswordResetCodeHash = null;
         user.PasswordResetCodeExpiresAt = null;
         user.PasswordResetFailedAttempts = 0;
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        user.PasswordHash = passwordHasher.Hash(newPassword);
         user.TokenVersion++; // sign out every device that used the old password
 
         await dbContext.SaveChangesAsync();
@@ -271,7 +234,7 @@ public class AuthService(
         (value ?? string.Empty).Replace("@", string.Empty).Trim();
 
     private AuthResponse BuildAuthResponse(User user) => new(
-        GenerateJwtToken(user),
+        jwtTokenGenerator.GenerateToken(user),
         ToDto(user)
     );
 
@@ -282,28 +245,6 @@ public class AuthService(
         user.AvatarUrl,
         user.CreatedAt
     );
-
-    private string GenerateJwtToken(User user)
-    {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Secret));
-
-        var descriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(TokenVersionValidation.ClaimType, user.TokenVersion.ToString())
-            ]),
-            Issuer = _jwt.Issuer,
-            Audience = _jwt.Audience,
-            Expires = DateTime.UtcNow.AddMinutes(_jwt.ExpiresMinutes),
-            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
-        };
-
-        return new JsonWebTokenHandler().CreateToken(descriptor);
-    }
 
     private static string NormalizeEmail(string? email) =>
         (email ?? string.Empty).Trim().ToLowerInvariant();
@@ -333,7 +274,7 @@ public class AuthService(
             throw new ValidationException("Invalid or expired reset code");
         }
 
-        if (!BCrypt.Net.BCrypt.Verify(code, user.PasswordResetCodeHash))
+        if (!passwordHasher.Verify(code, user.PasswordResetCodeHash))
         {
             user.PasswordResetFailedAttempts++;
             if (user.PasswordResetFailedAttempts >= _authSecurity.MaxPasswordResetFailedAttempts)
