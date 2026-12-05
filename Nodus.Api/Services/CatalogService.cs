@@ -53,6 +53,7 @@ public class CatalogService(AppDbContext dbContext)
             roadmap.Owner.Nickname,
             roadmap.Owner.AvatarUrl,
             roadmap.KnowledgeLevel,
+            roadmap.HoursPerWeek,
             roadmap.Tags,
             nodesCount,
             roadmap.ClonesCount
@@ -106,6 +107,7 @@ public class CatalogService(AppDbContext dbContext)
                 r.Owner.Nickname,
                 r.Owner.AvatarUrl,
                 r.KnowledgeLevel,
+                r.HoursPerWeek,
                 r.Tags,
                 r.Nodes.Count,
                 r.ClonesCount
@@ -130,6 +132,7 @@ public class CatalogService(AppDbContext dbContext)
             roadmap.Owner.Nickname,
             roadmap.Owner.AvatarUrl,
             roadmap.KnowledgeLevel,
+            roadmap.HoursPerWeek,
             roadmap.Tags,
             roadmap.ClonesCount,
             roadmap.Nodes.Select(n => n.ToDto()).ToList()
