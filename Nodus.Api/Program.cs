@@ -14,6 +14,7 @@ using Nodus.Infrastructure;
 using Nodus.Application.Generations;
 using Nodus.Application.Interfaces;
 using Microsoft.AspNetCore.HttpOverrides;
+using Nodus.Infrastructure.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,14 +67,7 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader());
 });
 
-builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
-
-builder.Services.Configure<GoogleSettings>(builder.Configuration.GetSection(GoogleSettings.SectionName));
-builder.Services.AddOptions<AuthSecuritySettings>()
-    .Bind(builder.Configuration.GetSection(AuthSecuritySettings.SectionName))
-    .Validate(s => s.MaxPasswordResetFailedAttempts > 0, "MaxPasswordResetFailedAttempts must be greater than 0.")
-    .ValidateOnStart();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -95,7 +89,6 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAppRateLimiters(builder.Configuration);
 
 builder.Services.AddEmailServices(builder.Configuration);
-builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RoadmapService>();
 builder.Services.AddScoped<NodeService>();
 builder.Services.AddScoped<CatalogService>();
