@@ -151,7 +151,7 @@ public sealed class GenerationProcessorTests : IAsyncLifetime
     {
         var generation = await _database.AddGenerationAsync(_user, GenerationStatus.Queued, Now.UtcDateTime);
         var aiStarted = AiWaitsForCancellation();
-        var service = new GenerationService(_database.CreateContext(), new GenerationQueueSignal(), _time);
+        var service = new GenerationService(_database.CreateContext(), new GenerationQueueSignal(), _time, Options.Create(new GenerationOptions()));
 
         var processing = CreateProcessor().ProcessNextAsync(CancellationToken.None);
         await aiStarted;

@@ -19,6 +19,7 @@ public sealed class GlobalExceptionHandler(
             ForbiddenException ex => (StatusCodes.Status403Forbidden, ex.Message),
             NotFoundException ex => (StatusCodes.Status404NotFound, ex.Message),
             ConflictException ex => (StatusCodes.Status409Conflict, ex.Message),
+            TooManyRequestsException ex => (StatusCodes.Status429TooManyRequests, ex.Message),
             ServiceUnavailableException ex => (StatusCodes.Status503ServiceUnavailable, ex.Message),
             _ => (
                 StatusCodes.Status500InternalServerError,
