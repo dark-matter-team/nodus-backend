@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Nodus.Application.Exceptions;
 using Nodus.Application.Interfaces;
 using Nodus.Domain;
@@ -15,9 +14,8 @@ public class GenerationService(
     IAppDbContext db,
     GenerationQueueSignal queueSignal,
     TimeProvider time,
-    IOptions<GenerationOptions> options)
+    IGenerationLimiter generationLimiter)
 {
-    private readonly GenerationOptions _options = options.Value;
     private const string ActiveGenerationConflict =
         "You already have a roadmap generation in progress. Wait for it to finish or cancel it.";
 
@@ -47,25 +45,10 @@ public class GenerationService(
         if (await HasActiveAsync(userId, cancellationToken))
             throw new ConflictException(ActiveGenerationConflict);
 
-        var now = time.GetUtcNow().UtcDateTime;
-        var utcDayStart = now.Date;
-        var utcDayEnd = utcDayStart.AddDays(1);
-
-        var userDailyCount = await db.Generations.CountAsync(
-            g => g.UserId == userId && g.CreatedAt >= utcDayStart && g.CreatedAt < utcDayEnd,
-            cancellationToken);
-        if (userDailyCount >= _options.DailyLimitPerUser)
-            throw new TooManyRequestsException(
-                $"Daily generation limit reached ({_options.DailyLimitPerUser} per day). Try again tomorrow.");
-
-        var globalDailyCount = await db.Generations.CountAsync(
-            g => g.CreatedAt >= utcDayStart && g.CreatedAt < utcDayEnd,
-            cancellationToken);
-        if (globalDailyCount >= _options.GlobalDailyLimit)
-            throw new TooManyRequestsException(
-                "Global daily generation limit reached. Try again tomorrow.");
+        await generationLimiter.EnsureWithinDailyLimitsAsync(userId, cancellationToken);
 
         // PostgreSQL keeps microseconds: cut the rest, so this response and every later GET show the same createdAt.
+        var now = time.GetUtcNow().UtcDateTime;
         var generation = new Generation
         {
             UserId = userId,

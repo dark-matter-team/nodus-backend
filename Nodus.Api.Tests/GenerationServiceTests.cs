@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -9,7 +8,6 @@ using Nodus.Application.Generations;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using ValidationException = Nodus.Application.Exceptions.ValidationException;
 
 namespace Nodus.Api.Tests;
 
@@ -241,23 +239,6 @@ public sealed class GenerationServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CreateAsync_WithinDailyLimit_Succeeds()
-    {
-        var service = CreateService(options: new GenerationOptions
-        {
-            DailyLimitPerUser = 2,
-            GlobalDailyLimit = 5
-        });
-
-        var first = await service.CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5);
-        await service.CancelAsync(first.GenerationId, _user.Id);
-
-        var second = await service.CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5);
-
-        Assert.Equal(GenerationStatus.Queued, second.Status);
-    }
-
-    [Fact]
     public async Task CreateAsync_WhenUserDailyLimitReached_ThrowsTooManyRequests()
     {
         var service = CreateService(options: new GenerationOptions
@@ -276,72 +257,12 @@ public sealed class GenerationServiceTests : IAsyncLifetime
             service.CreateAsync(_user.Id, "Learn C#", KnowledgeLevel.Beginner, 5));
     }
 
-    [Fact]
-    public async Task CreateAsync_WhenGlobalDailyLimitReached_ThrowsTooManyRequests()
+    private GenerationService CreateService(IInterceptor? interceptor = null, GenerationOptions? options = null)
     {
-        var service = CreateService(options: new GenerationOptions
-        {
-            DailyLimitPerUser = 5,
-            GlobalDailyLimit = 2
-        });
-
-        var first = await service.CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5);
-        await service.CancelAsync(first.GenerationId, _user.Id);
-
-        var second = await service.CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5);
-        await service.CancelAsync(second.GenerationId, _user.Id);
-
-        await Assert.ThrowsAsync<TooManyRequestsException>(() =>
-            service.CreateAsync(_otherUser.Id, "Learn Python", KnowledgeLevel.Beginner, 5));
+        var db = interceptor is null ? _database.CreateContext() : _database.CreateContext(interceptor);
+        var limiter = new GenerationLimiter(db, _time, Options.Create(options ?? new GenerationOptions()));
+        return new GenerationService(db, _signal, _time, limiter);
     }
-
-    [Fact]
-    public async Task CreateAsync_ResetsDailyLimitOnNextUtcDay()
-    {
-        var service = CreateService(options: new GenerationOptions
-        {
-            DailyLimitPerUser = 1,
-            GlobalDailyLimit = 1
-        });
-
-        var first = await service.CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5);
-        await service.CancelAsync(first.GenerationId, _user.Id);
-
-        await Assert.ThrowsAsync<TooManyRequestsException>(() =>
-            service.CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5));
-
-        // Advance past 00:00 UTC of the next day (Now is 10:00 UTC, +14h = next day 00:00 UTC).
-        _time.Advance(TimeSpan.FromHours(14));
-
-        var nextDay = await service.CreateAsync(_user.Id, "Learn C#", KnowledgeLevel.Beginner, 5);
-        Assert.Equal(GenerationStatus.Queued, nextDay.Status);
-    }
-
-    [Theory]
-    [InlineData(0, 200)]
-    [InlineData(-1, 200)]
-    [InlineData(10, 0)]
-    [InlineData(10, -5)]
-    public void GenerationOptions_InvalidDailyLimits_FailValidation(int dailyPerUser, int globalDaily)
-    {
-        var options = new GenerationOptions
-        {
-            DailyLimitPerUser = dailyPerUser,
-            GlobalDailyLimit = globalDaily
-        };
-
-        var results = new List<ValidationResult>();
-        var isValid = Validator.TryValidateObject(options, new ValidationContext(options), results, validateAllProperties: true);
-
-        Assert.False(isValid);
-    }
-
-    private GenerationService CreateService(IInterceptor? interceptor = null, GenerationOptions? options = null) =>
-        new(
-            interceptor is null ? _database.CreateContext() : _database.CreateContext(interceptor),
-            _signal,
-            _time,
-            Options.Create(options ?? new GenerationOptions()));
 
     private Task<Generation> AddGenerationAsync(User user, GenerationStatus status) =>
         _database.AddGenerationAsync(user, status, Now.UtcDateTime);

@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<GenerationQueueSignal>();
         services.AddScoped<GenerationProcessor>();
         services.AddHostedService<GenerationWorker>();
+        services.AddScoped<IGenerationLimiter, GenerationLimiter>();
 
         // Auth (KNU-99).
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
