@@ -1,0 +1,1038 @@
+{
+  "info": {
+    "name": "NodiSpace API (KNU-61)",
+    "description": "Regression and negative test collection for NodiSpace backend. Switch between Local and Azure environments using {{baseUrl}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5033" },
+    { "key": "testEmail", "value": "" },
+    { "key": "testPassword", "value": "QaTest1234!" },
+    { "key": "testNickname", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "generationId", "value": "" },
+    { "key": "cancelGenerationId", "value": "" },
+    { "key": "pollAttempt", "value": "0" },
+    { "key": "roadmapId", "value": "" },
+    { "key": "nodeId", "value": "" },
+    { "key": "checklistItemId", "value": "" },
+    { "key": "clonedRoadmapId", "value": "" },
+    { "key": "nonExistentId", "value": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "Health Check (Readiness)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health Check (Liveness)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/health/live"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register New User",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"nickname\": \"{{testNickname}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const stamp = Date.now();",
+                  "pm.collectionVariables.set('testEmail', `qa.${stamp}@nodispace.test`);",
+                  "pm.collectionVariables.set('testNickname', `qa_user_${String(stamp).slice(-6)}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns accessToken and user', () => {",
+                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(json.user.email).to.eql(pm.collectionVariables.get('testEmail'));",
+                  "});",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns accessToken', () => {",
+                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User Profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Profile contains id, email, nickname', () => {",
+                  "  pm.expect(json.id).to.be.a('string');",
+                  "  pm.expect(json.email).to.be.a('string');",
+                  "  pm.expect(json.nickname).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/forgot-password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns confirmation message', () => {",
+                  "  pm.expect(pm.response.json().message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Async Generation (v1)",
+      "item": [
+        {
+          "name": "Start Async Generation (202)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalPrompt\": \"Learn Docker and container basics for backend development\",\n  \"knowledgeLevel\": \"Beginner\",\n  \"hoursPerWeek\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/generations"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('pollAttempt', '0');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 Accepted', () => pm.response.to.have.status(202));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns generationId and active status', () => {",
+                  "  pm.expect(json.generationId).to.be.a('string');",
+                  "  pm.expect(['Queued', 'Generating']).to.include(json.status);",
+                  "});",
+                  "pm.collectionVariables.set('generationId', json.generationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Active Generations (?active=true)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/generations?active=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll Generation Status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/generations/{{generationId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has valid generation status', () => {",
+                  "  pm.expect(['Queued', 'Generating', 'Completed', 'Failed', 'Cancelled']).to.include(json.status);",
+                  "});",
+                  "if (json.status === 'Completed' && json.roadmapId) {",
+                  "  pm.collectionVariables.set('roadmapId', json.roadmapId);",
+                  "  pm.collectionVariables.set('pollAttempt', '0');",
+                  "} else if (json.status === 'Queued' || json.status === 'Generating') {",
+                  "  const attempt = Number(pm.collectionVariables.get('pollAttempt') || '0') + 1;",
+                  "  pm.collectionVariables.set('pollAttempt', String(attempt));",
+                  "  if (attempt <= 25) {",
+                  "    setTimeout(() => {}, 3000);",
+                  "    pm.execution.setNextRequest('Poll Generation Status');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start Generation For Cancel Test (202)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalPrompt\": \"Learn SQL query optimization\",\n  \"knowledgeLevel\": \"Intermediate\",\n  \"hoursPerWeek\": 2\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/generations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 Accepted', () => pm.response.to.have.status(202));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('cancelGenerationId', json.generationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Negative 409 - Second Active Generation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalPrompt\": \"Second concurrent goal should fail with 409\",\n  \"knowledgeLevel\": \"Beginner\",\n  \"hoursPerWeek\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/generations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel Active Generation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/generations/{{cancelGenerationId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is Cancelled', () => {",
+                  "  pm.expect(pm.response.json().status).to.eql('Cancelled');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Roadmaps",
+      "item": [
+        {
+          "name": "Legacy Generate Roadmap (Sync, until KNU-111)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalPrompt\": \"Learn Git basics for team projects\",\n  \"knowledgeLevel\": \"Beginner\",\n  \"timeCommitment\": \"5 hours/week\"\n}"
+            },
+            "url": "{{baseUrl}}/api/roadmaps/generate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns roadmap with nodes', () => {",
+                  "  pm.expect(json.id).to.be.a('string');",
+                  "  pm.expect(json.nodes).to.be.an('array').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set('roadmapId', json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Roadmaps",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roadmaps"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Returns array of roadmaps', () => pm.expect(list).to.be.an('array'));",
+                  "if (list.length > 0 && !pm.collectionVariables.get('roadmapId')) {",
+                  "  pm.collectionVariables.set('roadmapId', list[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Roadmap By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Roadmap has id, title, and nodes', () => {",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('roadmapId'));",
+                  "  pm.expect(json.nodes).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Roadmap Status (Archive)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Archived\"\n}"
+            },
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Roadmap Status (Restore Active)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Active\"\n}"
+            },
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Nodes",
+      "item": [
+        {
+          "name": "Create Node",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentNodeId\": null,\n  \"title\": \"QA Custom Node\",\n  \"description\": \"Created by Postman regression suite\",\n  \"category\": \"Theory\",\n  \"estimatedMinutes\": 30,\n  \"positionX\": 120,\n  \"positionY\": 240,\n  \"checklist\": [\n    \"Read docs\",\n    \"Verify API response\"\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}/nodes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Node and checklist created', () => {",
+                  "  pm.expect(json.id).to.be.a('string');",
+                  "  pm.expect(json.checklist).to.be.an('array').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set('nodeId', json.id);",
+                  "if (json.checklist && json.checklist.length > 0) {",
+                  "  pm.collectionVariables.set('checklistItemId', json.checklist[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Node",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentNodeId\": null,\n  \"title\": \"QA Custom Node (Updated)\",\n  \"description\": \"Updated description\",\n  \"category\": \"Theory\",\n  \"estimatedMinutes\": 45,\n  \"checklist\": [\n    {\n      \"id\": \"{{checklistItemId}}\",\n      \"title\": \"Read docs (updated)\",\n      \"isCompleted\": false,\n      \"sortOrder\": 0\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/nodes/{{nodeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Title updated', () => {",
+                  "  pm.expect(pm.response.json().title).to.eql('QA Custom Node (Updated)');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Node Position",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"positionX\": 300,\n  \"positionY\": 420\n}"
+            },
+            "url": "{{baseUrl}}/api/nodes/{{nodeId}}/position"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Coordinates updated', () => {",
+                  "  pm.expect(json.positionX).to.eql(300);",
+                  "  pm.expect(json.positionY).to.eql(420);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Toggle Checklist Item",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/checklist-items/{{checklistItemId}}/toggle"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Checklist item toggled to completed', () => {",
+                  "  pm.expect(pm.response.json().isCompleted).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Node",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/nodes/{{nodeId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns completedNodeId and unlockedNodeIds', () => {",
+                  "  pm.expect(json.completedNodeId).to.eql(pm.collectionVariables.get('nodeId'));",
+                  "  pm.expect(json.unlockedNodeIds).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Node",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/nodes/{{nodeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Public Catalog",
+      "item": [
+        {
+          "name": "Publish Roadmap",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"QA Published Roadmap\",\n  \"publicDescription\": \"Published during Postman regression run\",\n  \"tags\": [\"qa\", \"postman\"],\n  \"knowledgeLevel\": \"Beginner\"\n}"
+            },
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}/publish"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns published summary', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('roadmapId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Public Roadmaps (With Filters)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public-roadmaps?search=QA&tag=qa&level=Beginner&page=1&pageSize=12"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Public Roadmap By ID",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public-roadmaps/{{roadmapId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Contains nodes array', () => {",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('roadmapId'));",
+                  "  pm.expect(json.nodes).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clone Public Roadmap",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/public-roadmaps/{{roadmapId}}/clone"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns newRoadmapId', () => {",
+                  "  pm.expect(json.newRoadmapId).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set('clonedRoadmapId', json.newRoadmapId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Negative Cases (400 / 401 / 404 / 409)",
+      "item": [
+        {
+          "name": "400 - Get Generations Without active=true",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/generations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 - Invalid Register Payload",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"123\",\n  \"nickname\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Protected Endpoint Without Token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Login With Wrong Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"WrongPassword999!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 - Get Non-Existent Roadmap",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roadmaps/{{nonExistentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 - Get Non-Existent Public Roadmap",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public-roadmaps/{{nonExistentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Register Duplicate Email",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"nickname\": \"{{testNickname}}_dup\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Error payload has error field', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Rate Limits (429 - Run Separately)",
+      "item": [
+        {
+          "name": "429 - Auth Login Rate Limit (Run 10+ iterations in Runner)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ratelimit@nodispace.test\",\n  \"password\": \"WrongPassword123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 401 before limit or 429 when rate limited', () => {",
+                  "  pm.expect([401, 429]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 429) {",
+                  "  pm.test('429 response has error field', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "429 - Generation Rate Limit (Run 6+ iterations in Runner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalPrompt\": \"Rate limit check goal\",\n  \"knowledgeLevel\": \"Beginner\",\n  \"hoursPerWeek\": 2\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/generations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 202/409 before limit or 429 after 5 requests / 10 min', () => {",
+                  "  pm.expect([202, 409, 429]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 429) {",
+                  "  pm.test('429 response has error field', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Cleanup",
+      "item": [
+        {
+          "name": "Delete Cloned Roadmap",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roadmaps/{{clonedRoadmapId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Test Roadmap",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roadmaps/{{roadmapId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Test Account",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
