@@ -141,9 +141,10 @@ public sealed class GenerationProcessor(
             if (_options.DebugDelaySeconds > 0)
                 await Task.Delay(TimeSpan.FromSeconds(_options.DebugDelaySeconds), time, cancellationToken);
 
-            return await aiClient.GenerateAsync(
-                AiRoadmapMapper.ToRequest(generation.GoalPrompt, generation.KnowledgeLevel, generation.HoursPerWeek),
-                cancellationToken);
+            var request = AiRoadmapMapper.ToRequest(generation.GoalPrompt, generation.KnowledgeLevel, generation.HoursPerWeek)
+                with { RequestId = generation.Id };
+
+            return await aiClient.GenerateAsync(request, cancellationToken);
         }
         finally
         {

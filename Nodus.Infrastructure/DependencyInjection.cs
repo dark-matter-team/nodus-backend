@@ -13,9 +13,22 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // AI generation embedded in the backend until the backend calls the AI service (KNU-100).
-        services.AddRoadmapAgent(configuration);
-        services.AddSingleton<IAiGenerationClient, EmbeddedAiGenerationClient>();
+        // AI generation (KNU-100): the separate AI service (Remote) or the copy inside the backend (Embedded).
+        services.AddOptions<AiOptions>()
+            .Bind(configuration.GetSection(AiOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        var aiMode = configuration.GetSection(AiOptions.SectionName).Get<AiOptions>()?.Mode ?? AiMode.Embedded;
+        if (aiMode == AiMode.Remote)
+        {
+            services.AddRemoteAiGeneration();
+        }
+        else
+        {
+            services.AddRoadmapAgent(configuration);
+            services.AddSingleton<IAiGenerationClient, EmbeddedAiGenerationClient>();
+        }
 
         // The background generation queue (KNU-89).
         services.AddOptions<GenerationOptions>()
