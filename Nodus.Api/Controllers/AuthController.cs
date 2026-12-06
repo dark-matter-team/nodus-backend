@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Nodus.Api.DTOs;
 using Nodus.Api.Extensions;
-using Nodus.Api.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using Nodus.Api.Middleware;
+using Nodus.Application.Auth;
 
 namespace Nodus.Api.Controllers;
 

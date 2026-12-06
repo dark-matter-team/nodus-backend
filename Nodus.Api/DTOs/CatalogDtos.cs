@@ -16,6 +16,7 @@ public record PublicRoadmapSummaryDto(
     string AuthorNickname,
     string? AuthorAvatarUrl,
     KnowledgeLevel KnowledgeLevel,
+    int HoursPerWeek,
     List<string> Tags,
     int NodesCount,
     int ClonesCount
@@ -28,6 +29,7 @@ public record PublicRoadmapFullDto(
     string AuthorNickname,
     string? AuthorAvatarUrl,
     KnowledgeLevel KnowledgeLevel,
+    int HoursPerWeek,
     List<string> Tags,
     int ClonesCount,
     List<NodeDto> Nodes

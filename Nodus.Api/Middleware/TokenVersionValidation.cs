@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Nodus.Api.Data;
 using Nodus.Api.Extensions;
 using Nodus.Application.Exceptions;
+using Nodus.Application.Auth;
 
 namespace Nodus.Api.Middleware;
 
@@ -13,7 +14,7 @@ namespace Nodus.Api.Middleware;
 /// </summary>
 public static class TokenVersionValidation
 {
-    public const string ClaimType = "token_version";
+    public const string ClaimType = AuthClaimTypes.TokenVersion;
 
     public static async Task ValidateAsync(TokenValidatedContext context)
     {
