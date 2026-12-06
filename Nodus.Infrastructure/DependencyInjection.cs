@@ -6,6 +6,7 @@ using Nodus.Application.Generations;
 using Nodus.Infrastructure.AiGeneration;
 using Nodus.Infrastructure.Auth;
 using Nodus.Infrastructure.Generations;
+using Nodus.Application.Catalog;
 
 namespace Nodus.Infrastructure;
 
@@ -26,7 +27,7 @@ public static class DependencyInjection
         services.AddScoped<GenerationProcessor>();
         services.AddHostedService<GenerationWorker>();
 
-        // Auth (KNU-99).
+        // Auth (KNU-99).   
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
         services.AddOptions<AuthSecuritySettings>()
@@ -37,6 +38,9 @@ public static class DependencyInjection
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<AuthService>();
+
+        // Catalog (KNU-99).
+        services.AddScoped<CatalogService>();
 
         return services;
     }
