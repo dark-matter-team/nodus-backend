@@ -11,7 +11,14 @@ public sealed record AiGenerationRequest(
     KnowledgeLevel KnowledgeLevel,
     int HoursPerWeek,
     string Language,
-    bool FreeResourcesOnly);
+    bool FreeResourcesOnly)
+{
+    /// <summary>
+    /// The generation id, sent to the AI service as the X-Request-Id header (not in the body), so one generation
+    /// can be followed in the logs of both services. Null for the old synchronous endpoint: the client makes one up.
+    /// </summary>
+    public Guid? RequestId { get; init; }
+}
 
 public sealed record AiGenerationResult(
     AiRoadmapDraft Draft,

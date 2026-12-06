@@ -52,9 +52,17 @@
 
 **Окремого репозиторію на кожну сутність немає:** сервіси працюють через `IAppDbContext`, бо EF Core вже реалізує repository і unit of work.
 
-**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — винятки, `IAppDbContext`, контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу), маппер чернетки в дерево, `GenerationService` і `GenerationProcessor` (обробка черги генерацій); у `Infrastructure` — клієнт вбудованої AI-генерації і фоновий `GenerationWorker`. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
+**Стан переходу:** зараз у `Domain` перенесено сутності, enum'и та `FieldLimits`; у `Application` — винятки, `IAppDbContext`, контракт AI-генерації (`IAiGenerationClient` і чернетка дерева у форматі відповіді AI-сервісу), маппер чернетки в дерево, `GenerationService` і `GenerationProcessor` (обробка черги генерацій); у `Infrastructure` — клієнти AI-генерації (вбудований і HTTP-клієнт AI-сервісу) і фоновий `GenerationWorker`. Решта коду поки лежить у `Nodus.Api` і переїжджає невеликими PR без зміни поведінки. Новий код одразу пишемо у правильному шарі.
 
-`Nodus.Agent` — тимчасова копія AI-генерації, вбудована в бекенд і підключена в `Infrastructure` через `EmbeddedAiGenerationClient`. Її приберуть, коли бекенд перейде на окремий AI-сервіс.
+### AI-генерація: `Ai:Mode`
+
+Де будується дерево, вибирає налаштування `Ai:Mode` (секція `Ai` в `appsettings.json`):
+- `Embedded` (за замовчуванням) — тимчасова копія генерації `Nodus.Agent` усередині бекенду (`EmbeddedAiGenerationClient`). Потрібні ключі моделі в секції `Agent`.
+- `Remote` — окремий AI-сервіс із репозиторію `agent` (`RemoteAiGenerationClient`, `POST /v1/generate`, контракт — `ai-service-contract.md`). Потрібні `Ai:BaseUrl` (адреса сервісу, локально `http://localhost:5191`) і `Ai:ApiKey` (той самий ключ, що `Service:ApiKey` у сервісі; на Azure — секрет, не в Git). Ключі моделі бекенду тоді не потрібні.
+
+У `Remote` бекенд надсилає `X-Request-Id` = id генерації (видно в логах обох сервісів), робить один повтор, якщо сервіс не відповів, і один — на `429` з коротким `Retry-After`; `503`, таймаут (`Ai:TimeoutSeconds`, 200 с) і скасування не повторює. Відповідь перевіряється (`AiDraftValidator`) до збереження дерева.
+
+`Nodus.Agent` приберуть, коли `Remote` запрацює на Azure.
 
 ## Архітектурні рішення
 
