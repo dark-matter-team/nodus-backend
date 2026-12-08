@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Nodus.Api.DTOs;
-using Nodus.Api.Services;
+using Nodus.Application.Catalog;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
 

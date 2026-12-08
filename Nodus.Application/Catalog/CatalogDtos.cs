@@ -1,6 +1,6 @@
-using Nodus.Domain.Enums;
+﻿using Nodus.Domain.Enums;
 
-namespace Nodus.Api.DTOs;
+namespace Nodus.Application.Catalog;
 
 public record PublishRoadmapRequest(
     string Title,
@@ -32,7 +32,35 @@ public record PublicRoadmapFullDto(
     int HoursPerWeek,
     List<string> Tags,
     int ClonesCount,
-    List<NodeDto> Nodes
+    List<CatalogNodeDto> Nodes
+);
+
+public record CatalogNodeDto(
+    Guid Id,
+    Guid? ParentNodeId,
+    string Title,
+    string Description,
+    NodeCategory Category,
+    int EstimatedMinutes,
+    NodeStatus Status,
+    double PositionX,
+    double PositionY,
+    List<CatalogChecklistItemDto> Checklist,
+    List<CatalogNodeResourceDto> Resources
+);
+
+public record CatalogChecklistItemDto(
+    Guid Id,
+    string Title,
+    bool IsCompleted,
+    int SortOrder
+);
+
+public record CatalogNodeResourceDto(
+    string Title,
+    string Url,
+    string Type,
+    bool IsFree
 );
 
 public record CloneRoadmapResponse(

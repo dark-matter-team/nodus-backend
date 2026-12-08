@@ -1,14 +1,13 @@
-using Microsoft.EntityFrameworkCore;
-using Nodus.Api.Data;
-using Nodus.Api.DTOs;
+﻿using Microsoft.EntityFrameworkCore;
+using Nodus.Application.Exceptions;
+using Nodus.Application.Interfaces;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using Nodus.Application.Exceptions;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Application.Catalog;
 
-public class CatalogService(AppDbContext dbContext)
+public class CatalogService(IAppDbContext dbContext)
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
@@ -135,7 +134,7 @@ public class CatalogService(AppDbContext dbContext)
             roadmap.HoursPerWeek,
             roadmap.Tags,
             roadmap.ClonesCount,
-            roadmap.Nodes.Select(n => n.ToDto()).ToList()
+            roadmap.Nodes.Select(MapNode).ToList()
         );
     }
 
@@ -206,7 +205,7 @@ public class CatalogService(AppDbContext dbContext)
             Nodes = clonedNodes
         };
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        await using var transaction = await dbContext.BeginTransactionAsync();
 
         dbContext.Roadmaps.Add(clonedRoadmap);
         await dbContext.SaveChangesAsync();
@@ -219,4 +218,22 @@ public class CatalogService(AppDbContext dbContext)
 
         return new CloneRoadmapResponse(clonedRoadmapId);
     }
+
+    private static CatalogNodeDto MapNode(RoadmapNode node) => new(
+        node.Id,
+        node.ParentNodeId,
+        node.Title,
+        node.Description,
+        node.Category,
+        node.EstimatedMinutes,
+        node.Status,
+        node.PositionX,
+        node.PositionY,
+        node.ChecklistItems
+            .OrderBy(c => c.SortOrder)
+            .Select(c => new CatalogChecklistItemDto(c.Id, c.Title, c.IsCompleted, c.SortOrder))
+            .ToList(),
+        (node.Resources ?? [])
+            .Select(r => new CatalogNodeResourceDto(r.Title, r.Url, r.Type, r.IsFree))
+            .ToList());
 }

@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Nodus.Api.DTOs;
-using Nodus.Domain.Enums;
 using Nodus.Api.Extensions;
-using Nodus.Api.Services;
+using Nodus.Application.Catalog;
+using Nodus.Domain.Enums;
 
 namespace Nodus.Api.Controllers;
 
