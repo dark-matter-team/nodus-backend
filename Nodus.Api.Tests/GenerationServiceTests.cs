@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Nodus.Application.Exceptions;
 using Nodus.Application.Generations;
@@ -237,8 +238,31 @@ public sealed class GenerationServiceTests : IAsyncLifetime
         await Assert.ThrowsAsync<DbUpdateException>(() => AddGenerationAsync(_user, GenerationStatus.Generating));
     }
 
-    private GenerationService CreateService(params IInterceptor[] interceptors) =>
-        new(_database.CreateContext(interceptors), _signal, _time);
+    [Fact]
+    public async Task CreateAsync_WhenUserDailyLimitReached_ThrowsTooManyRequests()
+    {
+        var service = CreateService(options: new GenerationOptions
+        {
+            DailyLimitPerUser = 2,
+            GlobalDailyLimit = 10
+        });
+
+        var first = await service.CreateAsync(_user.Id, "Learn Go", KnowledgeLevel.Beginner, 5);
+        await service.CancelAsync(first.GenerationId, _user.Id);
+
+        var second = await service.CreateAsync(_user.Id, "Learn Rust", KnowledgeLevel.Beginner, 5);
+        await service.CancelAsync(second.GenerationId, _user.Id);
+
+        await Assert.ThrowsAsync<TooManyRequestsException>(() =>
+            service.CreateAsync(_user.Id, "Learn C#", KnowledgeLevel.Beginner, 5));
+    }
+
+    private GenerationService CreateService(IInterceptor? interceptor = null, GenerationOptions? options = null)
+    {
+        var db = interceptor is null ? _database.CreateContext() : _database.CreateContext(interceptor);
+        var limiter = new GenerationLimiter(db, _time, Options.Create(options ?? new GenerationOptions()));
+        return new GenerationService(db, _signal, _time, limiter);
+    }
 
     private Task<Generation> AddGenerationAsync(User user, GenerationStatus status) =>
         _database.AddGenerationAsync(user, status, Now.UtcDateTime);

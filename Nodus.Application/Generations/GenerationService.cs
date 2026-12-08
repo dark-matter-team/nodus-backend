@@ -13,7 +13,8 @@ namespace Nodus.Application.Generations;
 public class GenerationService(
     IAppDbContext db,
     GenerationQueueSignal queueSignal,
-    TimeProvider time)
+    TimeProvider time,
+    IGenerationLimiter generationLimiter)
 {
     private const string ActiveGenerationConflict =
         "You already have a roadmap generation in progress. Wait for it to finish or cancel it.";
@@ -43,6 +44,8 @@ public class GenerationService(
         // The usual case is answered without a failed insert; the unique index below covers the race.
         if (await HasActiveAsync(userId, cancellationToken))
             throw new ConflictException(ActiveGenerationConflict);
+
+        await generationLimiter.EnsureWithinDailyLimitsAsync(userId, cancellationToken);
 
         // PostgreSQL keeps microseconds: cut the rest, so this response and every later GET show the same createdAt.
         var now = time.GetUtcNow().UtcDateTime;
