@@ -63,7 +63,9 @@ public sealed class GenerationProcessorTests : IAsyncLifetime
 
         _ai.Verify(a => a.GenerateAsync(
             It.Is<AiGenerationRequest>(r =>
-                r.Goal == "Learn Go" && r.KnowledgeLevel == KnowledgeLevel.Beginner && r.HoursPerWeek == 5),
+                r.Goal == "Learn Go" && r.KnowledgeLevel == KnowledgeLevel.Beginner && r.HoursPerWeek == 5
+                // The AI service logs it as X-Request-Id, so one generation can be followed in both services.
+                && r.RequestId == generation.Id),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 

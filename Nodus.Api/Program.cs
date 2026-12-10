@@ -106,7 +106,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 builder.Services.AddScoped<GenerationService>();
-// The clock for new code (tests use FakeTimeProvider). TryAdd: Nodus.Agent also registers it until KNU-100.
+// The clock for new code (tests use FakeTimeProvider). TryAdd: Nodus.Agent also registers it in Ai:Mode = Embedded.
 builder.Services.TryAddSingleton(TimeProvider.System);
 
 var app = builder.Build();

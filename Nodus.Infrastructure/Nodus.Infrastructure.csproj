@@ -10,6 +10,7 @@
 	  <PackageReference Include="Google.Apis.Auth" Version="1.77.0" />
 	  <PackageReference Include="MailKit" Version="5.0.0" />
 	  <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.*" />
+	  <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.*" />
 	  <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.*" />
 	  <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.*" />
 	  <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
