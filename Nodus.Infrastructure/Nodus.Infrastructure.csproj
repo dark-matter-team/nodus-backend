@@ -14,6 +14,8 @@
 	  <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.*" />
 	  <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.*" />
 	  <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+	  <!-- Pinned above 10.0.2, which JsonWebTokens brings in: CVE-2026-128145 is fixed in 10.0.16. -->
+	  <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 	</ItemGroup>
   <ItemGroup>
     <!-- AI generation embedded in the backend until the backend calls the AI service (KNU-100). -->
