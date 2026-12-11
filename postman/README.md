@@ -19,7 +19,3 @@ Regression and negative test suite for `nodus-backend` (`KNU-61`).
 - **Rate limit checks (`7. Rate Limits`):** run separately via **Collection Runner** with `6–15` iterations so the main regression run does not lock out your IP or user quota.
   - Auth rate limits (`KNU-97`) block repeated login/reset requests with `429`.
   - Generation rate limit blocks after `5` requests per `10 min` with `429`.
-
-## Notes
-
-- `POST /api/v1/generations` requires PR #30 (`KNU-89` PR D) to be merged/deployed. Until then, use `3. Roadmaps -> Legacy Generate Roadmap` to create a roadmap before running folders `4` and `5`.
