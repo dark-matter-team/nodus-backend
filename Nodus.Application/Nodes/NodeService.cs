@@ -1,14 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Nodus.Api.Data;
-using Nodus.Api.DTOs;
+using Nodus.Application.Exceptions;
+using Nodus.Application.Interfaces;
 using Nodus.Domain;
 using Nodus.Domain.Entities;
 using Nodus.Domain.Enums;
-using Nodus.Application.Exceptions;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Application.Nodes;
 
-public class NodeService(AppDbContext dbContext)
+public class NodeService(IAppDbContext dbContext, TimeProvider time)
 {
     private const int DefaultEstimatedMinutes = 30;
 
@@ -22,7 +21,7 @@ public class NodeService(AppDbContext dbContext)
         item.IsCompleted = !item.IsCompleted;
         await dbContext.SaveChangesAsync();
 
-        return item.ToDto();
+        return MapChecklistItem(item);
     }
 
     public async Task<CompleteNodeResponse> CompleteNodeAsync(Guid nodeId, Guid userId)
@@ -44,7 +43,7 @@ public class NodeService(AppDbContext dbContext)
             throw new ValidationException("Complete all checklist items of this node first");
 
         node.Status = NodeStatus.Completed;
-        node.CompletedAt = DateTime.UtcNow;
+        node.CompletedAt = time.GetUtcNow().UtcDateTime;
 
         var lockedChildren = await dbContext.RoadmapNodes
             .Where(n => n.ParentNodeId == nodeId && n.Status == NodeStatus.Locked)
@@ -111,7 +110,7 @@ public class NodeService(AppDbContext dbContext)
         dbContext.RoadmapNodes.Add(node);
         await dbContext.SaveChangesAsync();
 
-        return node.ToDto();
+        return MapNode(node);
     }
 
     public async Task<NodeDto> UpdateNodeAsync(Guid nodeId, Guid userId, UpdateNodeRequest request)
@@ -135,7 +134,7 @@ public class NodeService(AppDbContext dbContext)
 
         await dbContext.SaveChangesAsync();
 
-        return node.ToDto();
+        return MapNode(node);
     }
 
     public async Task UpdateNodePositionAsync(Guid nodeId, Guid userId, double positionX, double positionY)
@@ -264,6 +263,27 @@ public class NodeService(AppDbContext dbContext)
             dbContext.NodeChecklistItems.Remove(removed);
         }
     }
+
+    private static NodeDto MapNode(RoadmapNode node) => new(
+        node.Id,
+        node.ParentNodeId,
+        node.Title,
+        node.Description,
+        node.Category,
+        node.EstimatedMinutes,
+        node.Status,
+        node.PositionX,
+        node.PositionY,
+        node.ChecklistItems
+            .OrderBy(c => c.SortOrder)
+            .Select(MapChecklistItem)
+            .ToList(),
+        (node.Resources ?? [])
+            .Select(r => new NodeResourceDto(r.Title, r.Url, r.Type, r.IsFree))
+            .ToList());
+
+    private static ChecklistItemDto MapChecklistItem(NodeChecklistItem item) =>
+        new(item.Id, item.Title, item.IsCompleted, item.SortOrder);
 
     private static string ValidateTitle(string? value, string fieldName)
     {
