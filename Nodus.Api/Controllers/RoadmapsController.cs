@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Nodus.Api.Middleware;
 using Nodus.Api.DTOs;
 using Nodus.Api.Extensions;
@@ -13,17 +12,6 @@ namespace Nodus.Api.Controllers;
 [Authorize]
 public class RoadmapsController(RoadmapService roadmapService) : ControllerBase
 {
-    // Generation calls the AI (30-90 s, free-tier quota), so it is rate-limited per user.
-    // Deprecated: the app moves to POST /api/v1/generations (async, KNU-40). Kept until then, so the
-    // current app keeps working; removed together with timeCommitment in GET /api/roadmaps.
-    [Obsolete("Use POST /api/v1/generations.")]
-    [HttpPost("generate")]
-    [EnableRateLimiting(RateLimitPolicies.Generate)]
-    public async Task<ActionResult<RoadmapFullDto>> GenerateRoadmap([FromBody] GenerateRoadmapRequest request)
-    {
-        return Ok(await roadmapService.GenerateAndSaveTreeAsync(User.GetUserId(), request, HttpContext.RequestAborted));
-    }
-
     [HttpGet]
     public async Task<ActionResult<List<RoadmapSummaryDto>>> GetUserRoadmaps()
     {
