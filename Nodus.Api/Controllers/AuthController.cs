@@ -38,6 +38,7 @@ public class AuthController(AuthService authService) : ControllerBase
 
     [Authorize]
     [HttpDelete("/api/users/me")]
+    [EvictsPublicCatalog]
     public async Task<IActionResult> DeleteAccount()
     {
         await authService.DeleteUserAccountAsync(User.GetUserId());
