@@ -96,8 +96,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAppRateLimiters(builder.Configuration);
 
-builder.Services.AddEmailServices(builder.Configuration);
-builder.Services.AddScoped<RoadmapService>();
+builder.Services.AddEmailServices(builder.Configuration);   
 builder.Services.AddScoped<NodeService>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
