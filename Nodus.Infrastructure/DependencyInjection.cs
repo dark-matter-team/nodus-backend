@@ -2,11 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nodus.Agent;
 using Nodus.Application.Auth;
+using Nodus.Application.Catalog;
 using Nodus.Application.Generations;
+using Nodus.Application.Roadmaps;
 using Nodus.Infrastructure.AiGeneration;
 using Nodus.Infrastructure.Auth;
 using Nodus.Infrastructure.Generations;
-using Nodus.Application.Catalog;
 
 namespace Nodus.Infrastructure;
 
@@ -55,6 +56,9 @@ public static class DependencyInjection
 
         // Catalog (KNU-99).
         services.AddScoped<CatalogService>();
+
+        // Roadmaps (KNU-109).
+        services.AddScoped<RoadmapService>();
 
         return services;
     }
