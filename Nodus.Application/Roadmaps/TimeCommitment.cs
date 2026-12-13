@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Nodus.Domain;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Application.Roadmaps;
 
 /// <summary>
 /// Reads hours per week from the free-text timeCommitment of the synchronous generate request.
