@@ -98,7 +98,6 @@ builder.Services.AddAppRateLimiters(builder.Configuration);
 builder.Services.AddAppOutputCache();
 
 builder.Services.AddEmailServices(builder.Configuration);
-builder.Services.AddScoped<NodeService>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
