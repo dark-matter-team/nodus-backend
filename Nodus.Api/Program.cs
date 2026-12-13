@@ -8,7 +8,6 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Nodus.Api.Data;
 using Nodus.Api.Middleware;
-using Nodus.Api.Services;
 using Nodus.Infrastructure.Email;
 using Nodus.Infrastructure;
 using Nodus.Application.Generations;
