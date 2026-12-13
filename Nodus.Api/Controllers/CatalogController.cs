@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Nodus.Api.Extensions;
+using Nodus.Api.Middleware;
 using Nodus.Application.Catalog;
 using Nodus.Domain.Enums;
 
@@ -11,6 +13,7 @@ public class CatalogController(CatalogService catalogService) : ControllerBase
 {
     [Authorize]
     [HttpPost("/api/roadmaps/{id:guid}/publish")]
+    [EvictsPublicCatalog]
     public async Task<ActionResult<PublicRoadmapSummaryDto>> PublishRoadmap(
         Guid id,
         [FromBody] PublishRoadmapRequest request)
@@ -20,6 +23,7 @@ public class CatalogController(CatalogService catalogService) : ControllerBase
     }
 
     [HttpGet("/api/public-roadmaps")]
+    [OutputCache(PolicyName = OutputCachePolicies.PublicCatalog)]
     public async Task<ActionResult<List<PublicRoadmapSummaryDto>>> GetPublicRoadmaps(
         [FromQuery] string? search,
         [FromQuery] string? tag,
@@ -32,6 +36,7 @@ public class CatalogController(CatalogService catalogService) : ControllerBase
     }
 
     [HttpGet("/api/public-roadmaps/{id:guid}")]
+    [OutputCache(PolicyName = OutputCachePolicies.PublicCatalog)]
     public async Task<ActionResult<PublicRoadmapFullDto>> GetPublicRoadmapById(Guid id)
     {
         var roadmap = await catalogService.GetPublicRoadmapByIdAsync(id);
@@ -40,6 +45,7 @@ public class CatalogController(CatalogService catalogService) : ControllerBase
 
     [Authorize]
     [HttpPost("/api/public-roadmaps/{id:guid}/clone")]
+    [EvictsPublicCatalog]
     public async Task<ActionResult<CloneRoadmapResponse>> CloneRoadmap(Guid id)
     {
         var result = await catalogService.ClonePublicRoadmapAsync(id, User.GetUserId());

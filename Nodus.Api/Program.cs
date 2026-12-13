@@ -95,6 +95,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAppRateLimiters(builder.Configuration);
+builder.Services.AddAppOutputCache();
 
 builder.Services.AddEmailServices(builder.Configuration);
 builder.Services.AddScoped<RoadmapService>();
@@ -119,6 +120,7 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseCors(CorsPolicies.AllowedWebOrigins);
+app.UseOutputCache();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

@@ -44,6 +44,7 @@ public class RoadmapsController(RoadmapService roadmapService) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [EvictsPublicCatalog]
     public async Task<IActionResult> DeleteRoadmap(Guid id)
     {
         await roadmapService.DeleteRoadmapAsync(id, User.GetUserId());
