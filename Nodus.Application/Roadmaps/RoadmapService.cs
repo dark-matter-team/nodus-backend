@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Nodus.Api.Data;
-using Nodus.Api.DTOs;
-using Nodus.Domain.Enums;
 using Nodus.Application.Exceptions;
+using Nodus.Application.Interfaces;
+using Nodus.Domain.Entities;
+using Nodus.Domain.Enums;
 
-namespace Nodus.Api.Services;
+namespace Nodus.Application.Roadmaps;
 
-public class RoadmapService(AppDbContext dbContext)
+public class RoadmapService(IAppDbContext dbContext)
 {
     public async Task<List<RoadmapSummaryDto>> GetUserRoadmapsAsync(Guid userId)
     {
@@ -36,7 +36,7 @@ public class RoadmapService(AppDbContext dbContext)
             .FirstOrDefaultAsync(r => r.Id == roadmapId && r.OwnerId == userId)
             ?? throw new NotFoundException("Roadmap not found");
 
-        return roadmap.ToFullDto();
+        return MapFullDto(roadmap);
     }
 
     public async Task UpdateStatusAsync(Guid roadmapId, Guid userId, RoadmapStatus status)
@@ -63,4 +63,31 @@ public class RoadmapService(AppDbContext dbContext)
         if (deletedRows == 0)
             throw new NotFoundException("Roadmap not found");
     }
+
+    private static RoadmapFullDto MapFullDto(Roadmap roadmap) => new(
+        roadmap.Id,
+        roadmap.Title,
+        roadmap.Status,
+        roadmap.IsPublic,
+        roadmap.Tags,
+        roadmap.Nodes.Select(MapNodeDto).ToList(),
+        roadmap.Description);
+
+    private static RoadmapNodeDto MapNodeDto(RoadmapNode node) => new(
+        node.Id,
+        node.ParentNodeId,
+        node.Title,
+        node.Description,
+        node.Category,
+        node.EstimatedMinutes,
+        node.Status,
+        node.PositionX,
+        node.PositionY,
+        node.ChecklistItems
+            .OrderBy(c => c.SortOrder)
+            .Select(c => new RoadmapChecklistItemDto(c.Id, c.Title, c.IsCompleted, c.SortOrder))
+            .ToList(),
+        (node.Resources ?? [])
+            .Select(r => new RoadmapNodeResourceDto(r.Title, r.Url, r.Type, r.IsFree))
+            .ToList());
 }

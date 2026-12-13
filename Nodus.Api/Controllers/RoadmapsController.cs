@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Nodus.Api.Middleware;
-using Nodus.Api.DTOs;
 using Nodus.Api.Extensions;
-using Nodus.Api.Services;
+using Nodus.Api.Middleware;
+using Nodus.Application.Roadmaps;
 
 namespace Nodus.Api.Controllers;
 
@@ -32,6 +31,7 @@ public class RoadmapsController(RoadmapService roadmapService) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [EvictsPublicCatalog]
     public async Task<IActionResult> DeleteRoadmap(Guid id)
     {
         await roadmapService.DeleteRoadmapAsync(id, User.GetUserId());

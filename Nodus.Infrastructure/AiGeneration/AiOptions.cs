@@ -2,18 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Nodus.Infrastructure.AiGeneration;
 
-/// <summary>Where roadmaps are generated (section "Ai"). See ai-service-contract.md.</summary>
+/// <summary>The separate AI service that builds roadmap drafts (section "Ai"). See ai-service-contract.md.</summary>
 public sealed class AiOptions : IValidatableObject
 {
     public const string SectionName = "Ai";
 
-    /// <summary>
-    /// Embedded: the generator copy inside the backend (Nodus.Agent). Remote: the separate AI service.
-    /// Embedded stays the default until Remote is proven on Azure, so the demo never depends on an untested path.
-    /// </summary>
-    public AiMode Mode { get; set; } = AiMode.Embedded;
-
-    /// <summary>The AI service's address, e.g. its internal Azure URL. Required in Remote mode.</summary>
+    /// <summary>The AI service's address, e.g. its internal Azure URL. Required.</summary>
     public string? BaseUrl { get; set; }
 
     /// <summary>Shared key sent as X-Api-Key; the same value as the service's Service:ApiKey. Never in Git.</summary>
@@ -37,20 +31,11 @@ public sealed class AiOptions : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Mode != AiMode.Remote)
-            yield break;
-
         if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var url)
             || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
-            yield return new ValidationResult("Ai:BaseUrl must be an http(s) URL when Ai:Mode is Remote.", [nameof(BaseUrl)]);
+            yield return new ValidationResult("Ai:BaseUrl must be an http(s) URL.", [nameof(BaseUrl)]);
 
         if (string.IsNullOrWhiteSpace(ApiKey))
-            yield return new ValidationResult("Ai:ApiKey is required when Ai:Mode is Remote.", [nameof(ApiKey)]);
+            yield return new ValidationResult("Ai:ApiKey is required.", [nameof(ApiKey)]);
     }
-}
-
-public enum AiMode
-{
-    Embedded,
-    Remote,
 }

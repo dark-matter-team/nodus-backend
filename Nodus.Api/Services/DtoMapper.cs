@@ -25,13 +25,4 @@ internal static class DtoMapper
 
     public static ChecklistItemDto ToDto(this NodeChecklistItem item) =>
         new(item.Id, item.Title, item.IsCompleted, item.SortOrder);
-
-    public static RoadmapFullDto ToFullDto(this Roadmap roadmap) => new(
-        roadmap.Id,
-        roadmap.Title,
-        roadmap.Status,
-        roadmap.IsPublic,
-        roadmap.Tags,
-        roadmap.Nodes.Select(n => n.ToDto()).ToList(),
-        roadmap.Description);
 }
