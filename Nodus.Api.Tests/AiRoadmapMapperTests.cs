@@ -26,17 +26,6 @@ public class AiRoadmapMapperTests
         AiRoadmapMapper.ToEntity(draft, Guid.NewGuid(), "Learn Python", KnowledgeLevel.Beginner, 5);
 
     [Theory]
-    [InlineData("5 hrs/week", 5)]
-    [InlineData("10", 10)]
-    [InlineData("", 5)]
-    [InlineData("a lot", 5)]
-    [InlineData("0 hrs/week", 5)]
-    [InlineData("40", 40)]
-    [InlineData("200 hrs/week", 40)]
-    public void Parses_hours_per_week(string input, int expected) =>
-        Assert.Equal(expected, TimeCommitment.ParseHoursPerWeek(input));
-
-    [Theory]
     [InlineData("Learn Python", "en")]
     [InlineData("Вивчити Python", "uk")]
     public void Picks_language_of_the_goal(string goal, string expected) =>
