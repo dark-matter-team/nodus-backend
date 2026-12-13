@@ -1,7 +1,7 @@
 namespace Nodus.Application.Generations;
 
 /// <summary>
-/// Builds a roadmap draft for a goal: in the backend process or in the separate AI service (config <c>Ai:Mode</c>).
+/// Builds a roadmap draft for a goal in the separate AI service (config section <c>Ai</c>).
 /// </summary>
 public interface IAiGenerationClient
 {
