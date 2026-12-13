@@ -16,8 +16,7 @@ namespace Nodus.Api.Controllers;
 public class GenerationsController(GenerationService generationService) : ControllerBase
 {
     // Answers at once: a background worker builds the tree, the client polls GET /api/v1/generations/{id}.
-    // Each generation costs AI quota, so it is rate-limited per user, by the same policy as the old
-    // POST /api/roadmaps/generate: both count against one limit.
+    // Each generation costs AI quota, so it is rate-limited per user.
     [HttpPost]
     [EnableRateLimiting(RateLimitPolicies.Generate)]
     [ProducesResponseType<GenerationDto>(StatusCodes.Status202Accepted)]

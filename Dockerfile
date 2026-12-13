@@ -9,7 +9,6 @@ COPY Nodus.Api/Nodus.Api.csproj Nodus.Api/
 COPY Nodus.Application/Nodus.Application.csproj Nodus.Application/
 COPY Nodus.Domain/Nodus.Domain.csproj Nodus.Domain/
 COPY Nodus.Infrastructure/Nodus.Infrastructure.csproj Nodus.Infrastructure/
-COPY Nodus.Agent/Nodus.Agent.csproj Nodus.Agent/
 RUN dotnet restore Nodus.Api/Nodus.Api.csproj
 
 COPY . .

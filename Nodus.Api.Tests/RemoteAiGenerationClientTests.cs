@@ -14,7 +14,7 @@ using Nodus.Infrastructure.AiGeneration;
 namespace Nodus.Api.Tests;
 
 /// <summary>
-/// The AI service client (Ai:Mode = Remote) through the real DI setup, retries included,
+/// The AI service client through the real DI setup, retries included,
 /// with a fake HTTP handler in place of the network. Rules: ai-service-contract.md.
 /// </summary>
 public class RemoteAiGenerationClientTests
@@ -317,10 +317,10 @@ public class RemoteAiGenerationClientTests
     }
 
     [Fact]
-    public void RemoteMode_WithoutBaseUrlOrKey_FailsAtStartup()
+    public void WithoutBaseUrlOrKey_FailsAtStartup()
     {
         var provider = new ServiceCollection().AddLogging()
-            .AddInfrastructure(Config(new() { ["Ai:Mode"] = "Remote" }))
+            .AddInfrastructure(Config(new()))
             .BuildServiceProvider();
 
         var e = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AiOptions>>().Value);
@@ -330,26 +330,23 @@ public class RemoteAiGenerationClientTests
     }
 
     [Fact]
-    public void ModeSwitch_PicksTheClient()
+    public void TheBackendAlwaysUsesTheAiService_AndNeedsNoModelKeys()
     {
-        IAiGenerationClient Resolve(Dictionary<string, string?> values) =>
-            new ServiceCollection().AddLogging().AddInfrastructure(Config(values))
-                .BuildServiceProvider().GetRequiredService<IAiGenerationClient>();
+        // An old "Ai:Mode = Embedded" left in someone's config no longer switches anything.
+        var client = new ServiceCollection().AddLogging()
+            .AddInfrastructure(Config(new()
+            {
+                ["Ai:Mode"] = "Embedded", ["Ai:BaseUrl"] = "http://ai.test", ["Ai:ApiKey"] = ApiKey,
+            }))
+            .BuildServiceProvider().GetRequiredService<IAiGenerationClient>();
 
-        Assert.IsType<EmbeddedAiGenerationClient>(Resolve(new() { ["Agent:Provider"] = "Fake" }));
-        Assert.IsType<EmbeddedAiGenerationClient>(Resolve(new() { ["Agent:Provider"] = "Fake", ["Ai:Mode"] = "Embedded" }));
-        // Remote needs no model keys in the backend: the AI service has them.
-        Assert.IsType<RemoteAiGenerationClient>(Resolve(new()
-        {
-            ["Ai:Mode"] = "Remote", ["Ai:BaseUrl"] = "http://ai.test", ["Ai:ApiKey"] = ApiKey,
-        }));
+        Assert.IsType<RemoteAiGenerationClient>(client);
     }
 
     private static IAiGenerationClient CreateClient(FakeHandler handler, int timeoutSeconds = 30, int maxConcurrentRequests = 2)
     {
         var services = new ServiceCollection().AddLogging().AddInfrastructure(Config(new()
         {
-            ["Ai:Mode"] = "Remote",
             ["Ai:BaseUrl"] = "http://ai.test",
             ["Ai:ApiKey"] = ApiKey,
             ["Ai:TimeoutSeconds"] = timeoutSeconds.ToString(),

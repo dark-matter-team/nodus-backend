@@ -95,9 +95,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAppRateLimiters(builder.Configuration);
+builder.Services.AddAppOutputCache();
 
 builder.Services.AddEmailServices(builder.Configuration);
-builder.Services.AddScoped<RoadmapService>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -105,7 +105,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 builder.Services.AddScoped<GenerationService>();
-// The clock for new code (tests use FakeTimeProvider). TryAdd: Nodus.Agent also registers it in Ai:Mode = Embedded.
+// The clock for new code (tests use FakeTimeProvider).
 builder.Services.TryAddSingleton(TimeProvider.System);
 
 var app = builder.Build();
@@ -118,6 +118,7 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseCors(CorsPolicies.AllowedWebOrigins);
+app.UseOutputCache();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

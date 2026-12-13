@@ -370,35 +370,6 @@
       "name": "3. Roadmaps",
       "item": [
         {
-          "name": "Legacy Generate Roadmap (Sync, until KNU-111)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"goalPrompt\": \"Learn Git basics for team projects\",\n  \"knowledgeLevel\": \"Beginner\",\n  \"timeCommitment\": \"5 hours/week\"\n}"
-            },
-            "url": "{{baseUrl}}/api/roadmaps/generate"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
-                  "const json = pm.response.json();",
-                  "pm.test('Returns roadmap with nodes', () => {",
-                  "  pm.expect(json.id).to.be.a('string');",
-                  "  pm.expect(json.nodes).to.be.an('array').and.not.empty;",
-                  "});",
-                  "pm.collectionVariables.set('roadmapId', json.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Get My Roadmaps",
           "request": {
             "method": "GET",

@@ -12,6 +12,5 @@
 
 # Not needed to run the API
 Nodus.Api.Tests/
-Nodus.Agent.Tests/
 docker-compose.yml
 README.md
